@@ -360,11 +360,21 @@
             }
 
             body.printing-idcard #printable-id-card,
-            body.printing-idcard #printable-id-card *,
-            body.printing-idcard #printable-conf-id-card,
-            body.printing-idcard #printable-conf-id-card * { visibility: visible !important; }
-            body.printing-idcard #printable-id-card,
-            body.printing-idcard #printable-conf-id-card {
+            body.printing-idcard #printable-id-card * { visibility: visible !important; }
+            body.printing-idcard #printable-id-card {
+                position: fixed !important;
+                top: 12mm !important;
+                left: 50% !important;
+                transform: translateX(-50%) !important;
+                background: #ffffff !important;
+                color: #111111 !important;
+                box-shadow: none !important;
+                z-index: 99999 !important;
+            }
+
+            body.printing-conf-idcard #printable-conf-id-card,
+            body.printing-conf-idcard #printable-conf-id-card * { visibility: visible !important; }
+            body.printing-conf-idcard #printable-conf-id-card {
                 position: fixed !important;
                 top: 12mm !important;
                 left: 50% !important;
@@ -4297,14 +4307,23 @@
             window.print();
             setTimeout(() => document.body.classList.remove('printing-receipt'), 800);
         }
-        function printStudentIdCard() {
-            document.body.classList.remove('printing-receipt');
-            document.body.classList.add('printing-idcard');
+        function triggerCleanPdfPrint(bodyClass) {
+            document.body.classList.remove('printing-receipt', 'printing-idcard', 'printing-conf-idcard', 'printing-result');
+            document.body.classList.add(bodyClass);
             window.print();
-            setTimeout(() => document.body.classList.remove('printing-idcard'), 800);
+            setTimeout(() => document.body.classList.remove(bodyClass), 900);
         }
+
+        function printConfirmationReceipt() {
+            triggerCleanPdfPrint('printing-receipt');
+        }
+
+        function printStudentIdCard() {
+            triggerCleanPdfPrint('printing-idcard');
+        }
+
         function printConfirmationIdCard() {
-            printStudentIdCard();
+            triggerCleanPdfPrint('printing-conf-idcard');
         }
 
         /* ==============================================================
