@@ -360,8 +360,11 @@
             }
 
             body.printing-idcard #printable-id-card,
-            body.printing-idcard #printable-id-card * { visibility: visible !important; }
-            body.printing-idcard #printable-id-card {
+            body.printing-idcard #printable-id-card *,
+            body.printing-idcard #printable-conf-id-card,
+            body.printing-idcard #printable-conf-id-card * { visibility: visible !important; }
+            body.printing-idcard #printable-id-card,
+            body.printing-idcard #printable-conf-id-card {
                 position: fixed !important;
                 top: 12mm !important;
                 left: 50% !important;
@@ -2028,6 +2031,59 @@
                     <div class="flex flex-col items-center sm:items-end">
                         <div class="w-48 min-h-[64px] bg-white mb-1"></div>
                         <div class="w-48 border-t border-charcoal pt-1 text-center text-xs font-bold">Authorised Signatory</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- DOWNLOADABLE / PRINTABLE STUDENT ID CARD ON CONFIRMATION PAGE -->
+        <section id="conf-idcard-section" class="theme-card rounded-3xl shadow-xl border-2 border-gold-400/70 overflow-hidden">
+            <div class="bg-gradient-to-r from-maroon-900 via-maroon-700 to-maroon-900 px-6 py-5 text-white border-b-4 border-gold-400 flex flex-wrap items-center justify-between gap-4 no-print">
+                <div>
+                    <h3 class="font-display text-xl font-extrabold">Student Identity Card</h3>
+                    <p class="text-xs text-gold-200 mt-0.5">Download or print your Student ID Card directly from this page</p>
+                </div>
+                <button type="button" onclick="printConfirmationIdCard()" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gold-400 hover:bg-gold-300 text-maroon-950 font-extrabold text-xs shadow-lg">
+                    <i class="fa-solid fa-download"></i> <span>Download / Print ID Card</span>
+                </button>
+            </div>
+
+            <div class="p-6 sm:p-10 theme-subtle flex flex-col items-center">
+                <div id="printable-conf-id-card" class="w-[348px] bg-white text-charcoal rounded-2xl shadow-2xl border-2 border-maroon-700 overflow-hidden flex flex-col">
+                    <div class="bg-gradient-to-b from-maroon-900 via-maroon-700 to-maroon-900 text-white px-4 pt-4 pb-3 text-center border-b-4 border-gold-400">
+                        <h4 class="font-display font-extrabold text-base tracking-wide leading-none">SURATIRTHA KHEJURI</h4>
+                        <p class="font-bangla text-xs font-bold text-gold-200 mt-1">সুরতীর্থ খেজুরী • Since 1977</p>
+                        <p class="text-[8.5px] text-ivory/85 mt-1">Affiliated from Sarbabharatiya Sangeet O Sanskriti Parishad</p>
+                        <span class="mt-2 inline-block bg-gold-400 text-maroon-950 text-[10px] font-extrabold uppercase tracking-widest px-3.5 py-0.5 rounded-full">Student Identity Card</span>
+                    </div>
+                    <div class="px-5 pt-4 pb-3.5 flex flex-col items-center bg-[#FDF8F0]">
+                        <div class="w-24 h-28 rounded-xl border-[3px] border-maroon-700 p-0.5 bg-white shadow-md overflow-hidden mb-2">
+                            <img id="conf-id-photo" src="" alt="Student Photo" class="w-full h-full object-cover rounded-lg">
+                        </div>
+                        <h4 id="conf-id-name" class="font-display font-extrabold text-lg text-maroon-700 uppercase text-center leading-tight mb-3"></h4>
+                        <div class="w-full bg-white text-charcoal rounded-xl border border-gray-200 p-3 text-[11px] space-y-1.5 shadow-sm">
+                            <div class="flex gap-1.5"><span class="font-bold text-gray-500 w-16 shrink-0">ID No.</span><span class="font-mono font-bold text-maroon-700">: <span id="conf-id-student-id"></span></span></div>
+                            <div class="flex gap-1.5"><span class="font-bold text-gray-500 w-16 shrink-0">Guardian</span><span class="font-semibold uppercase">: <span id="conf-id-guardian"></span></span></div>
+                            <div class="flex gap-1.5"><span class="font-bold text-gray-500 w-16 shrink-0">Course</span><span class="font-bangla font-bold text-maroon-700">: <span id="conf-id-course"></span></span></div>
+                            <div class="flex gap-1.5"><span class="font-bold text-gray-500 w-16 shrink-0">Mobile</span><span class="font-mono font-semibold">: <span id="conf-id-mobile"></span></span></div>
+                            <div class="flex gap-1.5"><span class="font-bold text-gray-500 w-16 shrink-0">Address</span><span class="font-semibold uppercase leading-snug">: <span id="conf-id-address"></span></span></div>
+                        </div>
+                        <div class="w-full grid grid-cols-2 gap-3 items-end mt-4">
+                            <div class="text-center">
+                                <div class="h-11 flex items-center justify-center mb-1 bg-white rounded border border-gray-200 px-1">
+                                    <img id="conf-id-sig" src="" alt="Signature" class="max-w-full max-h-full object-contain">
+                                </div>
+                                <p class="text-[9px] font-bold uppercase text-charcoal border-t border-gray-500 pt-0.5">Student Signature</p>
+                            </div>
+                            <div class="text-center">
+                                <div class="min-h-[44px] bg-white rounded border border-gray-200 mb-1"></div>
+                                <p class="text-[9px] font-bold uppercase text-charcoal border-t border-gray-500 pt-0.5">Authorised Signatory</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-maroon-700 text-white px-4 py-2 text-center border-t-2 border-gold-400">
+                        <p class="text-[9.5px] text-ivory/90">Kamarda Gholabar, Khejuri, Purba Medinipur, 721432</p>
+                        <p class="text-[10.5px] font-extrabold text-gold-300 mt-0.5">Contact: 9434943233, 9073477782</p>
                     </div>
                 </div>
             </div>
@@ -4194,6 +4250,15 @@
             document.getElementById('rec-photo').src = a.photo;
             document.getElementById('rec-sig').src = a.signature;
 
+            if (document.getElementById('conf-id-photo')) document.getElementById('conf-id-photo').src = a.photo || '';
+            if (document.getElementById('conf-id-name')) document.getElementById('conf-id-name').textContent = a.name || 'N/A';
+            if (document.getElementById('conf-id-student-id')) document.getElementById('conf-id-student-id').textContent = a.studentId || 'N/A';
+            if (document.getElementById('conf-id-guardian')) document.getElementById('conf-id-guardian').textContent = a.guardian || a.father || 'N/A';
+            if (document.getElementById('conf-id-course')) document.getElementById('conf-id-course').textContent = a.course || 'N/A';
+            if (document.getElementById('conf-id-mobile')) document.getElementById('conf-id-mobile').textContent = a.mobile || 'N/A';
+            if (document.getElementById('conf-id-address')) document.getElementById('conf-id-address').textContent = a.address || 'N/A';
+            if (document.getElementById('conf-id-sig')) document.getElementById('conf-id-sig').src = a.signature || '';
+
             attachAssetHref('rec-photo-link', a.photo, '');
             attachAssetHref('rec-photo-view-btn', a.photo, '');
             attachAssetHref('rec-sig-link', a.signature, '');
@@ -4237,6 +4302,9 @@
             document.body.classList.add('printing-idcard');
             window.print();
             setTimeout(() => document.body.classList.remove('printing-idcard'), 800);
+        }
+        function printConfirmationIdCard() {
+            printStudentIdCard();
         }
 
         /* ==============================================================
