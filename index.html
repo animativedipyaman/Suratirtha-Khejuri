@@ -51,89 +51,6 @@
             }
         };
 
-        /* ==============================================================
-           13. NO-CODE GALLERY / SLIDE SHOWCASE (GOOGLE SHEET "Slides" TAB)
-           ============================================================== */
-        const DEFAULT_SLIDES = [
-            {
-                imageUrl: FALLBACK_LOGO_SVG,
-                caption: 'সুরতীর্থ খেজুরী — সঙ্গীত, নৃত্য, আবৃত্তি, তবলা ও অঙ্কন (Since 1977)',
-                sub: 'Add Image URLs or Google Drive View Links in the "Slides" tab of your Google Sheet—no coding required.'
-            }
-        ];
-        let activeSlides = DEFAULT_SLIDES.slice();
-        let activeSlideIdx = 0;
-
-        function normalizeDirectImageUrl(rawUrl) {
-            const u = String(rawUrl || '').trim();
-            if (!u) return '';
-            // Convert Google Drive file/view links to direct thumbnail/uc links when possible
-            const driveMatch = u.match(/\/d\/([a-zA-Z0-9_-]+)/) || u.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-            if (u.includes('drive.google.com') && driveMatch && driveMatch[1]) {
-                return `https://drive.google.com/thumbnail?id=${driveMatch[1]}&sz=w1200`;
-            }
-            return u;
-        }
-
-        function renderGallerySlide() {
-            if (!activeSlides.length) activeSlides = DEFAULT_SLIDES.slice();
-            if (activeSlideIdx >= activeSlides.length) activeSlideIdx = 0;
-            if (activeSlideIdx < 0) activeSlideIdx = activeSlides.length - 1;
-            const slide = activeSlides[activeSlideIdx];
-            const imgEl = document.getElementById('gallery-slide-img');
-            const capEl = document.getElementById('gallery-slide-caption');
-            const subEl = document.getElementById('gallery-slide-sub');
-            const dotsEl = document.getElementById('gallery-slide-dots');
-            if (!imgEl) return;
-
-            imgEl.onerror = function () {
-                this.onerror = null;
-                this.src = FALLBACK_LOGO_SVG;
-            };
-            imgEl.src = normalizeDirectImageUrl(slide.imageUrl) || FALLBACK_LOGO_SVG;
-            if (capEl) capEl.textContent = slide.caption || 'Suratirtha Khejuri';
-            if (subEl) subEl.textContent = slide.sub || '';
-
-            if (dotsEl) {
-                dotsEl.innerHTML = activeSlides.map((_, i) => `
-                    <button type="button" onclick="goToGallerySlide(${i})" aria-label="Slide ${i+1}"
-                        class="h-2.5 rounded-full transition-all ${i === activeSlideIdx ? 'w-7 bg-maroon-700 border border-gold-400' : 'w-2.5 bg-gold-400/50'}"></button>
-                `).join('');
-            }
-        }
-
-        function nextGallerySlide() { activeSlideIdx++; renderGallerySlide(); }
-        function prevGallerySlide() { activeSlideIdx--; renderGallerySlide(); }
-        function goToGallerySlide(i) { activeSlideIdx = i; renderGallerySlide(); }
-
-        function initGallerySlides() {
-            renderGallerySlide();
-            // Extract sheet ID from GOOGLE_SHEET_URL if present and load "Slides" tab publicly via gviz
-            const match = GOOGLE_SHEET_URL.match(/\/macros\/s\/([^/]+)\/exec/);
-            if (!match) return;
-            const gvizUrl = `https://docs.google.com/spreadsheets/d/e/${match[1]}/gviz/tq?sheet=Slides&tqx=out:json`;
-            // Try standard spreadsheet ID if user pasted /d/<ID>/ instead
-            fetch(gvizUrl).then(r => r.text()).then(raw => {
-                const jsonStr = raw.replace(/^[^\(]*\(/, '').replace(/\);?\s*$/, '');
-                const parsed = JSON.parse(jsonStr);
-                const rows = (parsed && parsed.table && parsed.table.rows) || [];
-                const loaded = [];
-                rows.forEach(r => {
-                    const c = r.c || [];
-                    const img = c[0] && c[0].v ? String(c[0].v).trim() : '';
-                    const cap = c[1] && c[1].v ? String(c[1].v).trim() : '';
-                    const sub = c[2] && c[2].v ? String(c[2].v).trim() : '';
-                    if (img && img.toLowerCase() !== 'image url' && img.toLowerCase() !== 'imageurl') {
-                        loaded.push({ imageUrl: img, caption: cap, sub });
-                    }
-                });
-                if (loaded.length > 0) {
-                    activeSlides = loaded;
-                    activeSlideIdx = 0;
-                    renderGallerySlide();
-                }
-            }).catch(() => {});
-        }
 
     </script>
 
@@ -2122,7 +2039,7 @@
         /* ==============================================================
            0. GOOGLE SHEETS BACKEND CONFIGURATION
            ============================================================== */
-        const GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbwSlnQhM9e1NKdmducDo6m_pbkg5lldKNjr6KYcKTksVE5x9efavi0MRoJDvSjuT-Bgzg/exec";
+        const GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbyqsQ3jKfdlu8yy9UVck_M0TQZqPBWwj-wT5B74GWW598YyaCsFgc5JGK6LWsHcsTwYHw/exec";
 
         async function sendToGoogleSheet(payload) {
             const rawBody = JSON.stringify(payload);
@@ -2937,6 +2854,7 @@
                 timestamp,
                 mobile,
                 email,
+                password: pw,
                 emailVerified: 'Yes',
                 termsAccepted: 'Yes',
                 status: 'Account Created'
@@ -2959,18 +2877,80 @@
             showAuthSuccess(synced ? 'Account created & synced! Please Sign In now to open My Profile.' : 'Account created! Please Sign In now to open My Profile.');
             showToast(synced ? 'Account created & synced with Google Sheet!' : 'Account created! Please Sign In.');
         }
-        function handleSignIn(e) {
+        async function handleSignIn(e) {
             e.preventDefault();
             const mobile = document.getElementById('signin-mobile').value.replace(/\D/g, '');
             const pw = document.getElementById('signin-pw').value;
+            if (!/^\d{10}$/.test(mobile)) return showAuthError('Please enter a valid 10-digit Mobile Number.');
+            if (!pw) return showAuthError('Please enter your password.');
+
             const users = getUsers();
             const matchedUser = users[mobile] || Object.values(users).find(u => u && String(u.mobile || '').replace(/\D/g, '') === mobile);
-            if (!matchedUser || String(matchedUser.password || '') !== pw) return showAuthError('Invalid Mobile Number or Password.');
-            const activeMob = String((matchedUser && matchedUser.mobile) || mobile).replace(/\D/g, '') || mobile;
-            safeStorage.setItem(SESSION_KEY, activeMob);
-            document.getElementById('form-signin').reset();
-            showToast('Signed in! Welcome to My Profile.');
-            navigateTo('#profile');
+
+            if (matchedUser) {
+                if (String(matchedUser.password || '') !== pw) {
+                    return showAuthError('Invalid Mobile Number or Password.');
+                }
+                const activeMob = String(matchedUser.mobile || mobile).replace(/\D/g, '') || mobile;
+                users[activeMob] = Object.assign({}, matchedUser, { mobile: activeMob });
+                saveUsers(users);
+                safeStorage.setItem(SESSION_KEY, activeMob);
+                document.getElementById('form-signin').reset();
+                showToast('Signed in! Welcome to My Profile.');
+                navigateTo('#profile');
+                return;
+            }
+
+            // Not in current browser storage (e.g., new Vercel deployment / another phone / cleared cache):
+            // verify against Google Sheet via Apps Script so registered accounts are never lost!
+            const submitBtn = e.target.querySelector('button[type="submit"]');
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.classList.add('opacity-70', 'cursor-not-allowed');
+                submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> Verifying Account...';
+            }
+
+            try {
+                const res = await fetch(GOOGLE_SHEET_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    redirect: 'follow',
+                    body: JSON.stringify({ action: 'login_account', mobile, password: pw })
+                });
+                const result = await res.json();
+
+                if (result && result.ok && result.found) {
+                    if (!result.passwordMatch) {
+                        return showAuthError('Invalid Mobile Number or Password.');
+                    }
+                    const restoredUser = {
+                        mobile,
+                        email: String(result.email || '').trim().toLowerCase(),
+                        emailVerified: true,
+                        password: pw,
+                        submitted: Boolean(result.submitted),
+                        admission: result.admission || null,
+                        restoredFromSheet: true
+                    };
+                    users[mobile] = restoredUser;
+                    saveUsers(users);
+                    safeStorage.setItem(SESSION_KEY, mobile);
+                    document.getElementById('form-signin').reset();
+                    showToast('Account restored from Official Records! Welcome to My Profile.');
+                    navigateTo('#profile');
+                    return;
+                }
+
+                return showAuthError('No account found for this Mobile Number. Please create an account first.');
+            } catch (err) {
+                return showAuthError('Invalid Mobile Number or Password (or could not verify account from server).');
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.classList.remove('opacity-70', 'cursor-not-allowed');
+                    submitBtn.textContent = 'Sign In to My Profile';
+                }
+            }
         }
         function handleLogout() {
             safeStorage.removeItem(SESSION_KEY); pendingDraft = null; syncDrawerAuth();
@@ -3145,6 +3125,13 @@
             users[fpState.mobile].password = pw;
             if (!users[fpState.mobile].email) users[fpState.mobile].email = fpState.email;
             saveUsers(users);
+            sendToGoogleSheet({
+                action: 'update_password',
+                mobile: fpState.mobile,
+                email: users[fpState.mobile].email || fpState.email,
+                password: pw,
+                timestamp: new Date().toISOString()
+            });
             const verifiedMob = fpState.mobile;
             closeForgotPwModal();
             switchAuthTab('signin', true);
@@ -4340,6 +4327,90 @@
             if (!sel || !sel.value) return;
             showToast('Opening bank portal — transfer to dipyamandas@pnb');
             window.open(sel.value, '_blank', 'noopener,noreferrer');
+        }
+
+        /* ==============================================================
+           13. NO-CODE GALLERY / SLIDE SHOWCASE (GOOGLE SHEET "Slides" TAB)
+           ============================================================== */
+        const DEFAULT_SLIDES = [
+            {
+                imageUrl: FALLBACK_LOGO_SVG,
+                caption: 'সুরতীর্থ খেজুরী — সঙ্গীত, নৃত্য, আবৃত্তি, তবলা ও অঙ্কন (Since 1977)',
+                sub: 'Add Image URLs or Google Drive View Links in the "Slides" tab of your Google Sheet—no coding required.'
+            }
+        ];
+        let activeSlides = DEFAULT_SLIDES.slice();
+        let activeSlideIdx = 0;
+
+        function normalizeDirectImageUrl(rawUrl) {
+            const u = String(rawUrl || '').trim();
+            if (!u) return '';
+            // Convert Google Drive file/view links to direct thumbnail/uc links when possible
+            const driveMatch = u.match(/\/d\/([a-zA-Z0-9_-]+)/) || u.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+            if (u.includes('drive.google.com') && driveMatch && driveMatch[1]) {
+                return `https://drive.google.com/thumbnail?id=${driveMatch[1]}&sz=w1200`;
+            }
+            return u;
+        }
+
+        function renderGallerySlide() {
+            if (!activeSlides.length) activeSlides = DEFAULT_SLIDES.slice();
+            if (activeSlideIdx >= activeSlides.length) activeSlideIdx = 0;
+            if (activeSlideIdx < 0) activeSlideIdx = activeSlides.length - 1;
+            const slide = activeSlides[activeSlideIdx];
+            const imgEl = document.getElementById('gallery-slide-img');
+            const capEl = document.getElementById('gallery-slide-caption');
+            const subEl = document.getElementById('gallery-slide-sub');
+            const dotsEl = document.getElementById('gallery-slide-dots');
+            if (!imgEl) return;
+
+            imgEl.onerror = function () {
+                this.onerror = null;
+                this.src = FALLBACK_LOGO_SVG;
+            };
+            imgEl.src = normalizeDirectImageUrl(slide.imageUrl) || FALLBACK_LOGO_SVG;
+            if (capEl) capEl.textContent = slide.caption || 'Suratirtha Khejuri';
+            if (subEl) subEl.textContent = slide.sub || '';
+
+            if (dotsEl) {
+                dotsEl.innerHTML = activeSlides.map((_, i) => `
+                    <button type="button" onclick="goToGallerySlide(${i})" aria-label="Slide ${i+1}"
+                        class="h-2.5 rounded-full transition-all ${i === activeSlideIdx ? 'w-7 bg-maroon-700 border border-gold-400' : 'w-2.5 bg-gold-400/50'}"></button>
+                `).join('');
+            }
+        }
+
+        function nextGallerySlide() { activeSlideIdx++; renderGallerySlide(); }
+        function prevGallerySlide() { activeSlideIdx--; renderGallerySlide(); }
+        function goToGallerySlide(i) { activeSlideIdx = i; renderGallerySlide(); }
+
+        function initGallerySlides() {
+            renderGallerySlide();
+            // Extract sheet ID from GOOGLE_SHEET_URL if present and load "Slides" tab publicly via gviz
+            const match = GOOGLE_SHEET_URL.match(/\/macros\/s\/([^/]+)\/exec/);
+            if (!match) return;
+            const gvizUrl = `https://docs.google.com/spreadsheets/d/e/${match[1]}/gviz/tq?sheet=Slides&tqx=out:json`;
+            // Try standard spreadsheet ID if user pasted /d/<ID>/ instead
+            fetch(gvizUrl).then(r => r.text()).then(raw => {
+                const jsonStr = raw.replace(/^[^\(]*\(/, '').replace(/\);?\s*$/, '');
+                const parsed = JSON.parse(jsonStr);
+                const rows = (parsed && parsed.table && parsed.table.rows) || [];
+                const loaded = [];
+                rows.forEach(r => {
+                    const c = r.c || [];
+                    const img = c[0] && c[0].v ? String(c[0].v).trim() : '';
+                    const cap = c[1] && c[1].v ? String(c[1].v).trim() : '';
+                    const sub = c[2] && c[2].v ? String(c[2].v).trim() : '';
+                    if (img && img.toLowerCase() !== 'image url' && img.toLowerCase() !== 'imageurl') {
+                        loaded.push({ imageUrl: img, caption: cap, sub });
+                    }
+                });
+                if (loaded.length > 0) {
+                    activeSlides = loaded;
+                    activeSlideIdx = 0;
+                    renderGallerySlide();
+                }
+            }).catch(() => {});
         }
 
     </script>
