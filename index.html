@@ -50,6 +50,91 @@
                 }
             }
         };
+
+        /* ==============================================================
+           13. NO-CODE GALLERY / SLIDE SHOWCASE (GOOGLE SHEET "Slides" TAB)
+           ============================================================== */
+        const DEFAULT_SLIDES = [
+            {
+                imageUrl: FALLBACK_LOGO_SVG,
+                caption: 'সুরতীর্থ খেজুরী — সঙ্গীত, নৃত্য, আবৃত্তি, তবলা ও অঙ্কন (Since 1977)',
+                sub: 'Add Image URLs or Google Drive View Links in the "Slides" tab of your Google Sheet—no coding required.'
+            }
+        ];
+        let activeSlides = DEFAULT_SLIDES.slice();
+        let activeSlideIdx = 0;
+
+        function normalizeDirectImageUrl(rawUrl) {
+            const u = String(rawUrl || '').trim();
+            if (!u) return '';
+            // Convert Google Drive file/view links to direct thumbnail/uc links when possible
+            const driveMatch = u.match(/\/d\/([a-zA-Z0-9_-]+)/) || u.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+            if (u.includes('drive.google.com') && driveMatch && driveMatch[1]) {
+                return `https://drive.google.com/thumbnail?id=${driveMatch[1]}&sz=w1200`;
+            }
+            return u;
+        }
+
+        function renderGallerySlide() {
+            if (!activeSlides.length) activeSlides = DEFAULT_SLIDES.slice();
+            if (activeSlideIdx >= activeSlides.length) activeSlideIdx = 0;
+            if (activeSlideIdx < 0) activeSlideIdx = activeSlides.length - 1;
+            const slide = activeSlides[activeSlideIdx];
+            const imgEl = document.getElementById('gallery-slide-img');
+            const capEl = document.getElementById('gallery-slide-caption');
+            const subEl = document.getElementById('gallery-slide-sub');
+            const dotsEl = document.getElementById('gallery-slide-dots');
+            if (!imgEl) return;
+
+            imgEl.onerror = function () {
+                this.onerror = null;
+                this.src = FALLBACK_LOGO_SVG;
+            };
+            imgEl.src = normalizeDirectImageUrl(slide.imageUrl) || FALLBACK_LOGO_SVG;
+            if (capEl) capEl.textContent = slide.caption || 'Suratirtha Khejuri';
+            if (subEl) subEl.textContent = slide.sub || '';
+
+            if (dotsEl) {
+                dotsEl.innerHTML = activeSlides.map((_, i) => `
+                    <button type="button" onclick="goToGallerySlide(${i})" aria-label="Slide ${i+1}"
+                        class="h-2.5 rounded-full transition-all ${i === activeSlideIdx ? 'w-7 bg-maroon-700 border border-gold-400' : 'w-2.5 bg-gold-400/50'}"></button>
+                `).join('');
+            }
+        }
+
+        function nextGallerySlide() { activeSlideIdx++; renderGallerySlide(); }
+        function prevGallerySlide() { activeSlideIdx--; renderGallerySlide(); }
+        function goToGallerySlide(i) { activeSlideIdx = i; renderGallerySlide(); }
+
+        function initGallerySlides() {
+            renderGallerySlide();
+            // Extract sheet ID from GOOGLE_SHEET_URL if present and load "Slides" tab publicly via gviz
+            const match = GOOGLE_SHEET_URL.match(/\/macros\/s\/([^/]+)\/exec/);
+            if (!match) return;
+            const gvizUrl = `https://docs.google.com/spreadsheets/d/e/${match[1]}/gviz/tq?sheet=Slides&tqx=out:json`;
+            // Try standard spreadsheet ID if user pasted /d/<ID>/ instead
+            fetch(gvizUrl).then(r => r.text()).then(raw => {
+                const jsonStr = raw.replace(/^[^\(]*\(/, '').replace(/\);?\s*$/, '');
+                const parsed = JSON.parse(jsonStr);
+                const rows = (parsed && parsed.table && parsed.table.rows) || [];
+                const loaded = [];
+                rows.forEach(r => {
+                    const c = r.c || [];
+                    const img = c[0] && c[0].v ? String(c[0].v).trim() : '';
+                    const cap = c[1] && c[1].v ? String(c[1].v).trim() : '';
+                    const sub = c[2] && c[2].v ? String(c[2].v).trim() : '';
+                    if (img && img.toLowerCase() !== 'image url' && img.toLowerCase() !== 'imageurl') {
+                        loaded.push({ imageUrl: img, caption: cap, sub });
+                    }
+                });
+                if (loaded.length > 0) {
+                    activeSlides = loaded;
+                    activeSlideIdx = 0;
+                    renderGallerySlide();
+                }
+            }).catch(() => {});
+        }
+
     </script>
 
     <!-- Instant Theme, Text Size & Inline Fallback SVG Bootstrap -->
@@ -504,13 +589,7 @@
                     <i class="fa-solid fa-house w-5 text-center text-gold-500"></i>
                     <span data-i18n="nav_home">Home</span>
                 </button>
-                <button type="button" onclick="closeMenuDrawer(); navigateTo('#results');" class="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl theme-subtle hover:border-gold-400 border border-transparent text-sm font-bold text-left">
-                    <span class="flex items-center gap-3">
-                        <i class="fa-solid fa-file-arrow-down w-5 text-center text-gold-500"></i>
-                        <span data-i18n="nav_results">Results</span>
-                    </span>
-                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gold-400/20 text-gold-600">Download</span>
-                </button>
+                
                 <button type="button" onclick="closeMenuDrawer(); navigateTo('#notices');" class="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl theme-subtle hover:border-gold-400 border border-transparent text-sm font-semibold text-left">
                     <span class="flex items-center gap-3">
                         <i class="fa-solid fa-bullhorn w-5 text-center text-gold-500"></i>
@@ -676,7 +755,7 @@
                     <div class="flex flex-wrap gap-1.5">
                         <button type="button" onclick="sendQuickChat('Admission Process')" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-maroon-700/15 theme-text-accent border border-gold-400/45 hover:bg-maroon-700 hover:text-white transition-colors">Admission Process</button>
                         <button type="button" onclick="sendQuickChat('Required Documents')" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-maroon-700/15 theme-text-accent border border-gold-400/45 hover:bg-maroon-700 hover:text-white transition-colors">Required Documents</button>
-                        <button type="button" onclick="sendQuickChat('Result Download')" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-maroon-700/15 theme-text-accent border border-gold-400/45 hover:bg-maroon-700 hover:text-white transition-colors">Result Download</button>
+                        
                         <button type="button" onclick="sendQuickChat('ID Card Download')" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-maroon-700/15 theme-text-accent border border-gold-400/45 hover:bg-maroon-700 hover:text-white transition-colors">ID Card Download</button>
                     </div>
                 </div>
@@ -685,10 +764,14 @@
                         <input type="text" id="chat-input" class="theme-input flex-1 px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-maroon-700" placeholder="Type your question...">
                         <button type="submit" class="px-4 py-2.5 rounded-xl bg-maroon-700 hover:bg-maroon-900 text-white font-bold text-xs shadow"><i class="fa-solid fa-paper-plane"></i></button>
                     </div>
-                    <div class="grid grid-cols-2 gap-2">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         <a href="https://wa.me/919434943233?text=Hello%20Suratirtha%20Khejuri" target="_blank" rel="noopener noreferrer" class="py-2 px-3 rounded-xl bg-green-600 hover:bg-green-700 text-white font-bold text-xs flex items-center justify-center gap-1.5"><i class="fa-brands fa-whatsapp text-sm"></i> WhatsApp</a>
-                        <a href="mailto:suratirthakhejuri@gmail.com" class="py-2 px-3 rounded-xl bg-gold-400 hover:bg-gold-500 text-maroon-950 font-bold text-xs flex items-center justify-center gap-1.5"><i class="fa-solid fa-envelope"></i> Email</a>
+                        <a href="mailto:suratirthakhejuri@gmail.com" class="py-2 px-3 rounded-xl bg-gold-400 hover:bg-gold-500 text-maroon-950 font-bold text-xs flex items-center justify-center gap-1.5"><i class="fa-solid fa-envelope"></i> Official Email</a>
+                        <a href="mailto:animativedipyaman@gmail.com" class="py-2 px-3 rounded-xl bg-maroon-700 hover:bg-maroon-900 text-gold-200 font-bold text-xs flex items-center justify-center gap-1.5 border border-gold-400/50"><i class="fa-solid fa-headset"></i> Tech / Care Email</a>
                     </div>
+                    <p class="text-[11px] theme-text-muted text-center break-all">
+                        Support Emails: <a href="mailto:suratirthakhejuri@gmail.com" class="underline font-semibold">suratirthakhejuri@gmail.com</a> • <a href="mailto:animativedipyaman@gmail.com" class="underline font-semibold">animativedipyaman@gmail.com</a>
+                    </p>
                 </form>
             </div>
 
@@ -727,7 +810,7 @@
         </div>
     </div>
 
-    <!-- ==================== FORGOT PASSWORD MODAL ==================== -->
+    <!-- ==================== FORGOT PASSWORD MODAL (EMAIL OTP VERIFIED) ==================== -->
     <div id="forgot-pw-modal" class="fixed inset-0 z-[1220] hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4 no-print" onclick="if(event.target===this) closeForgotPwModal()">
         <div class="theme-card w-full max-w-md rounded-3xl shadow-2xl border-2 border-gold-400 overflow-hidden">
             <div class="bg-gradient-to-r from-maroon-900 via-maroon-700 to-maroon-900 px-6 py-4 text-white flex items-center justify-between border-b-4 border-gold-400">
@@ -735,24 +818,48 @@
                     <div class="w-10 h-10 rounded-xl bg-gold-400/20 border border-gold-300/60 flex items-center justify-center text-gold-300 text-lg"><i class="fa-solid fa-key"></i></div>
                     <div>
                         <h3 class="font-display text-lg font-bold">Reset Password</h3>
-                        <p class="text-[11px] text-gold-200">Verify Mobile &amp; Set New Password</p>
+                        <p class="text-[11px] text-gold-200">Email OTP Verification Required</p>
                     </div>
                 </div>
                 <button type="button" onclick="closeForgotPwModal()" class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 text-white flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
             </div>
-            <div class="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+            <div class="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
                 <div id="fp-error" class="hidden text-xs font-bold text-red-600 bg-red-600/10 border border-red-500/40 px-3.5 py-2.5 rounded-xl font-bangla"></div>
-                <form id="fp-step1-form" onsubmit="handleForgotPwVerify(event)" novalidate class="space-y-4">
+                <div id="fp-info" class="hidden text-xs font-bold text-green-700 bg-green-600/10 border border-green-500/40 px-3.5 py-2.5 rounded-xl font-bangla"></div>
+
+                <!-- Step 1: Mobile + Registered Email + Send & Verify OTP -->
+                <div id="fp-step1-box" class="space-y-4">
                     <div>
                         <label class="block text-xs font-bold mb-1.5">Registered Mobile Number (10 Digits) *</label>
-                        <input type="text" id="fp-mobile" maxlength="10" inputmode="numeric" class="theme-input w-full px-4 py-3 rounded-xl border text-sm font-mono font-semibold" placeholder="Enter 10-digit mobile">
+                        <input type="text" id="fp-mobile" maxlength="10" inputmode="numeric" oninput="onFpAccountInput()" class="theme-input w-full px-4 py-3 rounded-xl border text-sm font-mono font-semibold" placeholder="Enter 10-digit mobile">
                     </div>
-                    <button type="submit" class="w-full py-3 rounded-xl bg-maroon-700 hover:bg-maroon-900 text-white font-bold text-sm shadow border border-gold-400/50">Verify Account &rarr;</button>
-                </form>
+                    <div>
+                        <label class="block text-xs font-bold mb-1.5">Registered Email Address *</label>
+                        <div class="flex gap-2">
+                            <input type="email" id="fp-email" oninput="onFpAccountInput()" class="theme-input flex-1 px-3.5 py-2.5 rounded-xl border text-sm" placeholder="registered@gmail.com">
+                            <button type="button" id="btn-fp-send-otp" onclick="handleSendFpOtp()" class="px-3.5 py-2.5 rounded-xl bg-maroon-700 hover:bg-maroon-900 text-white font-bold text-xs shadow shrink-0">
+                                Send OTP
+                            </button>
+                        </div>
+                        <p class="text-[11px] theme-text-muted mt-1">An OTP will be sent to your registered email before allowing password reset.</p>
+                    </div>
+
+                    <div id="fp-otp-box" class="hidden theme-subtle rounded-2xl p-3.5 border border-gold-400/50 space-y-2">
+                        <label class="block text-xs font-bold theme-text-accent">Enter 6-Digit Email OTP *</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="fp-otp-input" maxlength="6" inputmode="numeric" class="theme-input flex-1 px-3.5 py-2.5 rounded-xl border text-sm font-mono font-extrabold tracking-[0.3em] text-center" placeholder="123456">
+                            <button type="button" id="btn-fp-verify-otp" onclick="handleVerifyFpOtp()" class="px-4 py-2.5 rounded-xl bg-green-700 hover:bg-green-800 text-white font-bold text-xs shadow shrink-0">
+                                Verify OTP
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 2: Unlocked ONLY after Email OTP is verified -->
                 <form id="fp-step2-form" onsubmit="handleForgotPwReset(event)" novalidate class="hidden space-y-4">
                     <div class="theme-subtle rounded-xl px-3.5 py-2.5 border text-xs flex items-center justify-between">
-                        <span>Verified: <strong id="fp-verified-mobile" class="font-mono theme-text-accent"></strong></span>
-                        <span class="text-green-600 font-bold">✓ Found</span>
+                        <span>OTP Verified: <strong id="fp-verified-email" class="font-mono theme-text-accent"></strong></span>
+                        <span class="text-green-600 font-bold">✓ Verified</span>
                     </div>
                     <div>
                         <label class="block text-xs font-bold mb-1.5">New Strong Password *</label>
@@ -833,7 +940,7 @@
                 <div class="flex items-center gap-2 sm:gap-3 shrink-0">
                     <nav class="hidden lg:flex items-center gap-4 text-sm font-semibold theme-text-accent">
                         <button type="button" onclick="navigateTo('#home')" class="hover:text-gold-500 transition-colors px-1.5 py-1" data-i18n="nav_home">Home</button>
-                        <button type="button" onclick="navigateTo('#results')" class="hover:text-gold-500 transition-colors px-1.5 py-1 font-bold" data-i18n="nav_results">Results</button>
+                        
                         <button type="button" onclick="navigateTo('#notices')" class="relative inline-flex items-center gap-1.5 hover:text-gold-500 px-2 py-1 rounded-lg theme-subtle border font-bold">
                             <span data-i18n="nav_notices">Notices</span>
                             <span class="relative flex h-2 w-2"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-80"></span><span class="relative inline-flex rounded-full h-2 w-2 bg-red-600"></span></span>
@@ -919,10 +1026,7 @@
                         <span data-i18n="cta_admission">Admission Going On</span>
                         <i class="fa-solid fa-arrow-right"></i>
                     </button>
-                    <button type="button" onclick="navigateTo('#results')" class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md text-gold-200 font-bold text-sm sm:text-base border-2 border-gold-400/70 shadow-xl transition-all hover:scale-105">
-                        <i class="fa-solid fa-file-arrow-down text-lg text-gold-300"></i>
-                        <span data-i18n="cta_results">Download Results</span>
-                    </button>
+                    
                 </div>
             </div>
         </section>
@@ -981,6 +1085,42 @@
                     </div>
                 </div>
                 <div id="notice-board-grid" class="p-6 sm:p-8 grid grid-cols-1 md:grid-cols-3 gap-5 theme-subtle"></div>
+            </div>
+        </section>
+
+        <!-- STAGE & EVENT SLIDES SECTION (NO-CODE SHEET / LINK DRIVEN) -->
+        <section id="section-slides" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-2 no-print">
+            <div class="theme-card rounded-3xl shadow-xl border-2 border-gold-400/60 overflow-hidden">
+                <div class="bg-gradient-to-r from-maroon-900 via-maroon-700 to-maroon-900 px-6 sm:px-8 py-4 text-white border-b-4 border-gold-400 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-gold-400/20 border border-gold-300/60 flex items-center justify-center text-gold-300 text-lg">
+                            <i class="fa-solid fa-images"></i>
+                        </div>
+                        <div>
+                            <span class="text-[10px] font-extrabold uppercase tracking-widest bg-gold-400 text-maroon-950 px-2.5 py-0.5 rounded-full">Cultural Showcase</span>
+                            <h2 class="font-display text-xl sm:text-2xl font-extrabold tracking-wide mt-0.5">Moments &amp; Stage Slides</h2>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="prevGallerySlide()" aria-label="Previous Slide" class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 text-gold-200 flex items-center justify-center border border-gold-300/40">
+                            <i class="fa-solid fa-chevron-left text-xs"></i>
+                        </button>
+                        <button type="button" onclick="nextGallerySlide()" aria-label="Next Slide" class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 text-gold-200 flex items-center justify-center border border-gold-300/40">
+                            <i class="fa-solid fa-chevron-right text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="p-5 sm:p-7 theme-subtle">
+                    <div id="gallery-slide-stage" class="relative rounded-2xl overflow-hidden border-2 border-gold-400/50 bg-maroon-950 min-h-[240px] sm:min-h-[340px] flex items-center justify-center">
+                        <img id="gallery-slide-img" src="" alt="Suratirtha Khejuri Slide" class="w-full max-h-[420px] object-contain sm:object-cover mx-auto">
+                        <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent p-4 sm:p-5 text-white">
+                            <p id="gallery-slide-caption" class="font-bangla text-sm sm:text-base font-bold text-gold-200"></p>
+                            <p id="gallery-slide-sub" class="text-[11px] text-ivory/80 mt-0.5"></p>
+                        </div>
+                    </div>
+                    <div id="gallery-slide-dots" class="flex items-center justify-center gap-2 mt-3.5"></div>
+                </div>
             </div>
         </section>
 
@@ -1074,6 +1214,7 @@
                                 <h3 class="font-bold theme-text-accent text-sm" data-i18n="contact_email">Email Support</h3>
                                 <p class="text-xs sm:text-sm font-medium mt-1 break-all"><a href="mailto:suratirthakhejuri@gmail.com" class="hover:text-gold-500">suratirthakhejuri@gmail.com</a></p>
                                 <p class="text-xs sm:text-sm font-medium break-all"><a href="mailto:advpratyusha@gmail.com" class="hover:text-gold-500">advpratyusha@gmail.com</a></p>
+                                <p class="text-xs sm:text-sm font-medium break-all"><a href="mailto:animativedipyaman@gmail.com" class="hover:text-gold-500">animativedipyaman@gmail.com</a></p>
                             </div>
                         </div>
                     </div>
@@ -1090,6 +1231,142 @@
                             <a href="https://youtube.com/@suratirthakhejuri342?si=dKRuMD3CEQu2zKII" target="_blank" rel="noopener noreferrer" class="group inline-flex items-center gap-3 px-6 py-3.5 rounded-2xl theme-subtle hover:bg-[#FF0000] hover:text-white border-2 border-gold-400/50 transition-all hover:-translate-y-1">
                                 <i class="fa-brands fa-youtube text-lg text-[#FF0000] group-hover:text-white"></i><span class="font-bold text-sm">YouTube</span>
                             </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- DEVELOPER SUPPORT SECTION (CUSTOM QR + UPI APP + ANY BANK NET BANKING) -->
+        <section id="section-developer-support" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 no-print">
+            <div class="theme-card rounded-3xl shadow-2xl border-2 border-gold-400/70 overflow-hidden">
+                <div class="bg-gradient-to-r from-maroon-950 via-maroon-800 to-maroon-950 px-6 sm:px-10 py-6 text-white border-b-4 border-gold-400 flex flex-wrap items-center justify-between gap-4">
+                    <div class="flex items-center gap-3.5">
+                        <div class="w-12 h-12 rounded-2xl bg-gold-400/20 border-2 border-gold-300 flex items-center justify-center text-gold-300 text-xl shrink-0">
+                            <i class="fa-solid fa-code"></i>
+                        </div>
+                        <div>
+                            <span class="text-[10px] font-extrabold uppercase tracking-widest bg-gold-400 text-maroon-950 px-2.5 py-0.5 rounded-full">Portal Contribution</span>
+                            <h2 class="font-display text-xl sm:text-2xl font-extrabold tracking-wide mt-1">Support the Developer</h2>
+                        </div>
+                    </div>
+                    <div class="text-left sm:text-right">
+                        <p class="text-[11px] uppercase tracking-wider text-gold-200/85 font-bold">Developer</p>
+                        <p class="font-display text-base sm:text-lg font-extrabold text-gold-300">Dipyaman Das</p>
+                    </div>
+                </div>
+
+                <div class="p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                    <!-- Left: Custom Amount Selector + Payment Modes -->
+                    <div class="lg:col-span-7 space-y-5">
+                        <div>
+                            <p class="text-sm sm:text-base theme-text-muted leading-relaxed font-bangla">
+                                If you appreciate the design and development of the <strong>Suratirtha Khejuri</strong> official portal, you can voluntarily support the developer (<strong class="theme-text-accent">Dipyaman Das</strong>) with any custom amount of your choice.
+                            </p>
+                        </div>
+
+                        <!-- Developer Details Pill -->
+                        <div class="theme-subtle rounded-2xl p-4 border border-gold-400/50 flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <p class="text-[10px] font-extrabold uppercase tracking-wider theme-text-muted">Developer Name &amp; UPI ID</p>
+                                <p class="text-sm font-extrabold theme-text-accent mt-0.5">Dipyaman Das • <span class="font-mono">dipyamandas@pnb</span></p>
+                            </div>
+                            <button type="button" onclick="copyUpiId()" class="px-3.5 py-2 rounded-xl theme-card hover:bg-maroon-700 hover:text-white border border-gold-400/70 font-bold text-xs transition-colors">
+                                <i class="fa-regular fa-copy mr-1"></i> Copy UPI ID
+                            </button>
+                        </div>
+
+                        <!-- Quick Preset Chips + Custom Amount Input -->
+                        <div class="space-y-2.5">
+                            <label for="dev-support-amount" class="block text-xs font-extrabold uppercase tracking-wider theme-text-accent">
+                                Set Custom Contribution Amount (₹ INR)
+                            </label>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" onclick="setDevAmount(50)" class="dev-amt-chip px-3.5 py-1.5 rounded-xl theme-subtle hover:bg-maroon-700 hover:text-white border border-gold-400/60 font-mono font-bold text-xs transition-colors">₹50</button>
+                                <button type="button" onclick="setDevAmount(100)" class="dev-amt-chip px-3.5 py-1.5 rounded-xl theme-subtle hover:bg-maroon-700 hover:text-white border border-gold-400/60 font-mono font-bold text-xs transition-colors">₹100</button>
+                                <button type="button" onclick="setDevAmount(500)" class="dev-amt-chip px-3.5 py-1.5 rounded-xl theme-subtle hover:bg-maroon-700 hover:text-white border border-gold-400/60 font-mono font-bold text-xs transition-colors">₹500</button>
+                                <button type="button" onclick="setDevAmount(1000)" class="dev-amt-chip px-3.5 py-1.5 rounded-xl theme-subtle hover:bg-maroon-700 hover:text-white border border-gold-400/60 font-mono font-bold text-xs transition-colors">₹1,000</button>
+                                <button type="button" onclick="setDevAmount(5000)" class="dev-amt-chip px-3.5 py-1.5 rounded-xl theme-subtle hover:bg-maroon-700 hover:text-white border border-gold-400/60 font-mono font-bold text-xs transition-colors">₹5,000</button>
+                            </div>
+                            <div class="relative max-w-xs">
+                                <span class="absolute inset-y-0 left-0 pl-4 flex items-center font-extrabold text-base theme-text-accent">₹</span>
+                                <input type="number" id="dev-support-amount" min="1" step="1" value="100" oninput="updateDeveloperQr()" class="theme-input w-full pl-9 pr-4 py-3 rounded-xl border-2 border-gold-400/70 text-base font-mono font-extrabold" placeholder="Enter any amount">
+                            </div>
+                        </div>
+
+                        <!-- Two Payment Modes: 1) Direct from UPI App  2) Net Banking from Any Bank -->
+                        <div class="space-y-3 pt-1">
+                            <p class="text-[11px] font-extrabold uppercase tracking-wider theme-text-muted">Choose Payment Mode:</p>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <a id="dev-upi-pay-link" href="upi://pay?pa=dipyamandas@pnb&pn=Dipyaman%20Das&am=100&cu=INR&tn=Support%20Developer%20Dipyaman%20Das"
+                                   class="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-gradient-to-r from-green-700 to-emerald-700 hover:brightness-110 text-white font-extrabold text-xs sm:text-sm shadow-lg transition-all">
+                                    <i class="fa-solid fa-mobile-screen-button text-base"></i>
+                                    <span id="dev-upi-btn-text">Pay ₹100 Direct from UPI App</span>
+                                </a>
+
+                                <button type="button" onclick="toggleDevNetBankingPanel()"
+                                    class="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-gradient-to-r from-maroon-800 to-maroon-950 hover:brightness-110 text-gold-200 font-extrabold text-xs sm:text-sm shadow-lg border border-gold-400/70 transition-all">
+                                    <i class="fa-solid fa-building-columns text-gold-300 text-base"></i>
+                                    <span>Net Banking from Any Bank</span>
+                                </button>
+                            </div>
+
+                            <!-- Expandable Net Banking from Any Bank Panel -->
+                            <div id="dev-netbanking-panel" class="hidden theme-subtle rounded-2xl p-4 sm:p-5 border-2 border-gold-400/60 space-y-3">
+                                <div class="flex items-center justify-between">
+                                    <h4 class="text-xs font-extrabold uppercase tracking-wider theme-text-accent">
+                                        <i class="fa-solid fa-landmark mr-1 text-gold-500"></i> Net Banking (All Indian Banks Supported)
+                                    </h4>
+                                    <button type="button" onclick="toggleDevNetBankingPanel(false)" class="text-xs font-bold theme-text-muted hover:text-red-500">Close ✕</button>
+                                </div>
+                                <p class="text-xs theme-text-muted leading-relaxed">
+                                    Select your bank below to open its official Net Banking portal and transfer <strong id="dev-nb-amount-label" class="theme-text-accent font-mono">₹100</strong> via <strong>UPI / IMPS / NEFT</strong> to UPI ID <strong class="font-mono theme-text-accent">dipyamandas@pnb</strong> (Beneficiary: <strong>Dipyaman Das</strong>):
+                                </p>
+                                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                                    <select id="dev-bank-select" class="theme-input sm:col-span-8 px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold">
+                                        <option value="https://www.netpnb.com/">Punjab National Bank (PNB NetBanking)</option>
+                                        <option value="https://retail.onlinesbi.sbi/retail/login.htm">State Bank of India (SBI YONO / OnlineSBI)</option>
+                                        <option value="https://netbanking.hdfcbank.com/netbanking/">HDFC Bank NetBanking</option>
+                                        <option value="https://infinity.icicibank.com/corp/AuthenticationController?FORMSGROUP_ID__=AuthenticationFG&__START_TRAN_FLAG__=Y&FG_BUTTONS__=LOAD&ACTION.LOAD=Y&AuthenticationFG.LOGIN_FLAG=1&BANK_ID=ICI">ICICI Bank Internet Banking</option>
+                                        <option value="https://retail.axisbank.co.in/">Axis Bank Internet Banking</option>
+                                        <option value="https://www.bandhanbank.com/">Bandhan Bank NetBanking</option>
+                                        <option value="https://www.bankofbaroda.in/">Bank of Baroda (BoB World)</option>
+                                        <option value="https://canarabank.com/">Canara Bank NetBanking</option>
+                                        <option value="https://www.unionbankonline.co.in/">Union Bank of India NetBanking</option>
+                                        <option value="https://www.indianbank.in/">Indian Bank NetBanking</option>
+                                        <option value="https://www.ucobank.com/">UCO Bank e-Banking</option>
+                                        <option value="https://netbanking.kotak.com/knb2/">Kotak Mahindra Bank NetBanking</option>
+                                    </select>
+                                    <button type="button" onclick="openSelectedBankNetBanking()" class="sm:col-span-4 py-2.5 px-4 rounded-xl bg-maroon-700 hover:bg-maroon-900 text-white font-bold text-xs shadow border border-gold-400/50">
+                                        Proceed to Bank &rarr;
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Payment Failure Disclaimer -->
+                            <div class="rounded-2xl bg-amber-500/10 border border-amber-500/40 p-3.5 text-xs flex items-start gap-2.5">
+                                <i class="fa-solid fa-triangle-exclamation text-amber-600 text-sm mt-0.5 shrink-0"></i>
+                                <p class="leading-relaxed theme-text-muted font-bangla">
+                                    <strong class="text-amber-700">Payment Disclaimer:</strong> Any failed, pending, or debited transaction issue during UPI or Net Banking payment is solely between the payer and their respective Bank / UPI App. <strong>Suratirtha Khejuri</strong> shall not be held responsible or liable for any payment failure.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: Dynamic Amount-Locked QR Code Card -->
+                    <div class="lg:col-span-5 flex flex-col items-center">
+                        <div class="theme-subtle rounded-3xl p-5 sm:p-6 border-2 border-gold-400/70 shadow-xl text-center w-full max-w-xs space-y-3">
+                            <span id="dev-qr-badge" class="inline-block px-3.5 py-1 rounded-full bg-maroon-700 text-gold-200 font-mono font-extrabold text-xs border border-gold-400/60">
+                                Dynamic QR • ₹100
+                            </span>
+                            <div class="bg-white p-3 rounded-2xl border-2 border-maroon-700 shadow-inner mx-auto w-52 h-52 flex items-center justify-center">
+                                <img id="dev-qr-img" src="https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=upi%3A%2F%2Fpay%3Fpa%3Ddipyamandas%40pnb%26pn%3DDipyaman%2520Das%26am%3D100%26cu%3DINR%26tn%3DSupport%2520Developer%2520Dipyaman%2520Das" alt="Developer UPI QR Code" class="w-full h-full object-contain">
+                            </div>
+                            <div>
+                                <p class="font-display font-extrabold text-sm theme-text-accent">Dipyaman Das</p>
+                                <p class="font-mono text-xs font-bold theme-text-muted">dipyamandas@pnb</p>
+                                <p class="text-[11px] theme-text-muted mt-1">Scan with GPay, PhonePe, Paytm, BHIM, or any Bank UPI app</p>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -1113,7 +1390,7 @@
                     <div>
                         <h4 class="text-xs font-bold uppercase tracking-wider text-gold-300 mb-3" data-i18n="footer_contact">Contact &amp; Support</h4>
                         <p class="text-xs text-gray-300">Phone: 9434943233, 9073477782</p>
-                        <p class="text-xs text-gray-300 mt-1 break-all">Email: suratirthakhejuri@gmail.com, advpratyusha@gmail.com</p>
+                        <p class="text-xs text-gray-300 mt-1 break-all">Email: suratirthakhejuri@gmail.com, advpratyusha@gmail.com, animativedipyaman@gmail.com</p>
                         <button type="button" onclick="openCustomerCareModal('callback')" class="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-gold-300 hover:text-white underline">
                             <i class="fa-solid fa-headset"></i> <span data-i18n="nav_care">Customer Care</span>
                         </button>
@@ -1122,156 +1399,19 @@
                         <h4 class="text-xs font-bold uppercase tracking-wider text-gold-300 mb-3" data-i18n="footer_links">Quick Links</h4>
                         <div class="flex flex-wrap gap-x-4 gap-y-2 text-xs text-gray-300">
                             <button type="button" onclick="navigateTo('#home')" class="hover:text-gold-300" data-i18n="nav_home">Home</button>
-                            <button type="button" onclick="navigateTo('#results')" class="hover:text-gold-300 font-bold text-gold-200" data-i18n="nav_results">Results</button>
+                            
                             <button type="button" onclick="navigateTo('#notices')" class="hover:text-gold-300" data-i18n="nav_notices">Notices</button>
                             <button type="button" onclick="handleAdmissionCTA()" class="hover:text-gold-300 font-bold text-gold-200" data-i18n="cta_admission">Admission Going On</button>
                         </div>
                     </div>
                 </div>
                 <div class="pt-6 text-center text-xs text-gray-400">
+                    <p class="mb-2 text-[11px] text-gold-200/85"><strong>Payment Disclaimer:</strong> Suratirtha Khejuri is not responsible for any failed, pending, or reversed UPI / Net Banking transactions; please contact your respective Bank or UPI provider.</p>
                     &copy; <span id="footer-year"></span> Suratirtha Khejuri (সুরতীর্থ খেজুরী). All Rights Reserved.
                 </div>
             </div>
         </footer>
     </div>
-
-    <!-- ========================================================================= -->
-    <!-- VIEW 2: RESULT DOWNLOAD PORTAL (#results)                                 -->
-    <!-- ========================================================================= -->
-    <main id="view-results" class="route-view max-w-4xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-6">
-        <div class="flex items-center justify-between no-print">
-            <button type="button" onclick="goBack()" class="inline-flex items-center gap-2 px-4 py-2 rounded-full theme-card hover:bg-maroon-700 hover:text-gold-200 border border-gold-400/70 shadow-sm text-xs font-bold">
-                <svg class="w-4 h-4 stroke-current" fill="none" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18"/></svg>
-                <span data-i18n="btn_back">Back</span>
-            </button>
-            <span class="text-xs font-bold uppercase tracking-wider text-gold-500" data-i18n="nav_results">Examination Results</span>
-        </div>
-
-        <!-- Result Search Card -->
-        <div class="theme-card rounded-3xl shadow-2xl border-2 border-gold-400/60 overflow-hidden no-print">
-            <div class="bg-gradient-to-r from-maroon-900 via-maroon-700 to-maroon-900 px-6 sm:px-8 py-6 text-white border-b-4 border-gold-400">
-                <h2 class="font-display text-2xl sm:text-3xl font-extrabold" data-i18n="res_title">Download Examination Result</h2>
-                <p class="text-xs text-gold-200 mt-1" data-i18n="res_sub">Search by Exam Session, Department &amp; Roll Number / Student ID</p>
-            </div>
-
-            <form onsubmit="handleResultSearch(event)" novalidate class="p-6 sm:p-8 space-y-5">
-                <div id="res-error" class="hidden bg-red-600/10 border border-red-500/40 text-red-600 px-4 py-3 rounded-xl text-xs font-bold font-bangla"></div>
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div>
-                        <label class="block text-xs font-bold mb-1.5" data-i18n="res_session">Exam Session *</label>
-                        <select id="res-session" class="theme-input w-full px-3.5 py-3 rounded-xl border text-sm font-semibold">
-                            <option value="2025-26">2025–26</option>
-                            <option value="2024-25">2024–25</option>
-                            <option value="2026-27">2026–27 (Admitted Students)</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold mb-1.5" data-i18n="res_dept">Department *</label>
-                        <select id="res-dept" class="theme-input w-full px-3.5 py-3 rounded-xl border text-sm font-semibold font-bangla">
-                            <option value="ALL">All Departments</option>
-                            <option value="গান (Vocal Music)">গান (Vocal Music)</option>
-                            <option value="নাচ (Classical & Folk Dance)">নাচ (Classical &amp; Folk Dance)</option>
-                            <option value="আবৃত্তি (Recitation)">আবৃত্তি (Recitation)</option>
-                            <option value="তবলা (Tabla)">তবলা (Tabla)</option>
-                            <option value="অঙ্কন (Drawing & Painting)">অঙ্কন (Drawing &amp; Painting)</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold mb-1.5" data-i18n="res_roll">Roll No / Student ID *</label>
-                        <input type="text" id="res-roll" class="theme-input w-full px-3.5 py-3 rounded-xl border text-sm font-mono font-bold uppercase" placeholder="e.g. SK-2025-101">
-                    </div>
-                </div>
-
-                <!-- Sample Demo Roll Numbers for Instant Testing -->
-                <div class="theme-subtle rounded-2xl p-4 border text-xs">
-                    <p class="font-bold theme-text-accent mb-2"><i class="fa-solid fa-flask text-gold-500 mr-1"></i> Sample Demo Roll Numbers (Click to Auto-Fill):</p>
-                    <div class="flex flex-wrap gap-2">
-                        <button type="button" onclick="fillDemoResult('2025-26', 'গান (Vocal Music)', 'SK-2025-101')" class="px-3 py-1.5 rounded-lg theme-card border border-gold-400/50 hover:bg-maroon-700 hover:text-white font-mono font-bold transition-colors">SK-2025-101 (Vocal)</button>
-                        <button type="button" onclick="fillDemoResult('2025-26', 'তবলা (Tabla)', 'SK-2025-204')" class="px-3 py-1.5 rounded-lg theme-card border border-gold-400/50 hover:bg-maroon-700 hover:text-white font-mono font-bold transition-colors">SK-2025-204 (Tabla)</button>
-                        <button type="button" onclick="fillDemoResult('2024-25', 'নাচ (Classical & Folk Dance)', 'SK-2024-309')" class="px-3 py-1.5 rounded-lg theme-card border border-gold-400/50 hover:bg-maroon-700 hover:text-white font-mono font-bold transition-colors">SK-2024-309 (Dance)</button>
-                        <button type="button" onclick="fillDemoResult('2025-26', 'অঙ্কন (Drawing & Painting)', 'SK-2025-412')" class="px-3 py-1.5 rounded-lg theme-card border border-gold-400/50 hover:bg-maroon-700 hover:text-white font-mono font-bold transition-colors">SK-2025-412 (Drawing)</button>
-                    </div>
-                </div>
-
-                <button type="submit" class="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-maroon-700 hover:bg-maroon-900 text-white font-bold text-sm shadow-lg border border-gold-400/60">
-                    <i class="fa-solid fa-magnifying-glass mr-1.5 text-gold-300"></i> <span data-i18n="res_search_btn">Search Result</span>
-                </button>
-            </form>
-        </div>
-
-        <!-- OFFICIAL PRINTABLE RESULT CARD -->
-        <section id="result-card-wrapper" class="hidden space-y-4">
-            <div class="flex justify-end no-print">
-                <button type="button" onclick="printResultCard()" class="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gold-400 hover:bg-gold-500 text-maroon-950 font-extrabold text-sm shadow-lg">
-                    <i class="fa-solid fa-print"></i> <span data-i18n="res_print_btn">Download / Print Result</span>
-                </button>
-            </div>
-
-            <div id="printable-result-card" class="w-full max-w-[780px] mx-auto bg-white text-charcoal p-6 sm:p-10 rounded-xl shadow-2xl border-[6px] border-double border-maroon-700">
-                <div class="flex flex-col sm:flex-row items-center gap-4 border-b-2 border-maroon-700 pb-4 mb-5 text-center sm:text-left">
-                    <img src="logo.jpg" alt="Suratirtha Khejuri Logo" class="sk-logo w-20 h-20 border-2 border-gold-400 shrink-0" onerror="this.onerror=null;this.src=FALLBACK_LOGO_SVG;">
-                    <div class="flex-grow">
-                        <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-maroon-700 uppercase">Suratirtha Khejuri</h2>
-                        <p class="font-bangla text-base font-bold text-gold-600">সুরতীর্থ খেজুরী • Since 1977</p>
-                        <p class="text-xs font-semibold text-charcoal">Affiliated from Sarbabharatiya Sangeet O Sanskriti Parishad</p>
-                        <p class="text-[11px] text-gray-600">Kamarda Gholabar, Khejuri, Purba Medinipur, West Bengal - 721432</p>
-                    </div>
-                </div>
-
-                <div class="text-center mb-5">
-                    <span class="inline-block bg-maroon-700 text-gold-200 font-display font-bold text-xs sm:text-sm uppercase tracking-widest px-6 py-1.5 rounded-full border border-gold-400">
-                        Official Examination Result Sheet
-                    </span>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#FDF8F0] border border-gold-400/50 rounded-xl p-4 mb-6 text-sm">
-                    <div><span class="text-gray-600 font-semibold">Student Name:</span> <strong id="rc-name" class="text-maroon-700 uppercase"></strong></div>
-                    <div><span class="text-gray-600 font-semibold">Roll No / Student ID:</span> <strong id="rc-roll" class="font-mono text-maroon-700"></strong></div>
-                    <div><span class="text-gray-600 font-semibold">Department:</span> <strong id="rc-dept" class="font-bangla text-maroon-700"></strong></div>
-                    <div><span class="text-gray-600 font-semibold">Exam Session &amp; Year:</span> <strong id="rc-year"></strong></div>
-                </div>
-
-                <table class="w-full text-sm border-collapse border border-gray-300 mb-6">
-                    <thead>
-                        <tr class="bg-maroon-700 text-gold-200 text-left">
-                            <th class="p-3 border border-maroon-800">Paper / Component</th>
-                            <th class="p-3 border border-maroon-800 text-center">Full Marks</th>
-                            <th class="p-3 border border-maroon-800 text-center">Marks Obtained</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr class="border-b border-gray-200">
-                            <td class="p-3 font-semibold">Theory Examination</td>
-                            <td class="p-3 text-center">50</td>
-                            <td id="rc-theory" class="p-3 text-center font-bold"></td>
-                        </tr>
-                        <tr class="border-b border-gray-200">
-                            <td class="p-3 font-semibold">Practical / Performance</td>
-                            <td class="p-3 text-center">50</td>
-                            <td id="rc-practical" class="p-3 text-center font-bold"></td>
-                        </tr>
-                        <tr class="bg-[#FDF8F0] font-extrabold text-maroon-700">
-                            <td class="p-3">Total Marks</td>
-                            <td class="p-3 text-center">100</td>
-                            <td id="rc-total" class="p-3 text-center text-base"></td>
-                        </tr>
-                    </tbody>
-                </table>
-
-                <div class="flex flex-wrap items-center justify-between gap-4 bg-green-50 border border-green-300 rounded-xl p-4 mb-8 text-sm">
-                    <div>Grade: <strong id="rc-grade" class="text-maroon-700 text-base"></strong></div>
-                    <div>Result Status: <span id="rc-status" class="inline-block px-3.5 py-1 rounded-full bg-green-700 text-white font-bold text-xs uppercase tracking-wider"></span></div>
-                </div>
-
-                <div class="flex justify-end pt-4 border-t border-gray-200">
-                    <div class="text-center">
-                        <div class="w-48 min-h-[56px] bg-white mb-1"></div>
-                        <div class="w-48 border-t border-charcoal pt-1 text-xs font-bold">Authorised Signatory</div>
-                    </div>
-                </div>
-            </div>
-        </section>
-    </main>
 
     <!-- ========================================================================= -->
     <!-- VIEW 3: STUDENT SIGN IN / SIGN UP (#auth)                                 -->
@@ -1289,7 +1429,7 @@
             <div class="bg-gradient-to-r from-maroon-900 via-maroon-700 to-maroon-900 px-6 py-6 text-white text-center border-b-4 border-gold-400">
                 <img src="logo.jpg" alt="Suratirtha Khejuri Logo" class="sk-logo w-16 h-16 mx-auto mb-3 border-2 border-gold-300 shadow-lg" onerror="this.onerror=null;this.src=FALLBACK_LOGO_SVG;">
                 <h2 class="font-display text-2xl font-extrabold">Student Account</h2>
-                <p class="text-xs text-gold-200 mt-1">Sign Up with Mobile &rarr; Sign In &rarr; My Profile</p>
+                <p class="text-xs text-gold-200 mt-1">Sign Up with Mobile &amp; Email OTP &rarr; Sign In &rarr; My Profile</p>
             </div>
 
             <div class="p-6 sm:p-8 space-y-5">
@@ -1323,13 +1463,42 @@
                     <button type="submit" class="w-full py-3.5 rounded-xl bg-maroon-700 hover:bg-maroon-900 text-white font-bold text-sm shadow-lg border border-gold-400/50">Sign In to My Profile</button>
                 </form>
 
-                <!-- SIGN UP FORM (MOBILE ONLY + SPECIAL CHAR PW + T&C) -->
+                <!-- SIGN UP FORM (MOBILE + EMAIL OTP + SPECIAL CHAR PW + T&C) -->
                 <form id="form-signup" onsubmit="handleSignup(event)" novalidate class="hidden space-y-4">
                     <div>
                         <label class="block text-xs font-bold mb-1.5">Mobile Number (10 Digits) *</label>
                         <input type="text" id="signup-mobile" maxlength="10" inputmode="numeric" class="theme-input w-full px-4 py-3 rounded-xl border text-sm font-mono font-semibold" placeholder="e.g. 9876543210">
-                        <p class="text-[11px] theme-text-muted mt-1">Email address will be collected during Admission Form fill-up.</p>
                     </div>
+
+                    <!-- Email + OTP Verification Box -->
+                    <div class="theme-subtle rounded-2xl p-3.5 border border-gold-400/50 space-y-3">
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label class="block text-xs font-bold">Email Address (OTP Verification) *</label>
+                                <span id="email-verified-badge" class="hidden inline-flex items-center gap-1 text-[11px] font-extrabold text-green-600 bg-green-600/15 px-2.5 py-0.5 rounded-full">
+                                    <i class="fa-solid fa-circle-check"></i> Verified
+                                </span>
+                            </div>
+                            <div class="flex gap-2">
+                                <input type="email" id="signup-email" oninput="resetEmailOtpState()" class="theme-input flex-1 px-3.5 py-2.5 rounded-xl border text-sm" placeholder="student@gmail.com">
+                                <button type="button" id="btn-send-otp" onclick="handleSendEmailOtp()" class="px-3.5 py-2.5 rounded-xl bg-maroon-700 hover:bg-maroon-900 text-white font-bold text-xs shadow shrink-0 transition-opacity">
+                                    Send OTP
+                                </button>
+                            </div>
+                            <p id="otp-helper-msg" class="text-[11px] theme-text-muted mt-1.5">We will send a 6-digit verification OTP to your email.</p>
+                        </div>
+
+                        <div id="otp-verify-box" class="hidden pt-2 border-t border-gold-400/30 space-y-2">
+                            <label class="block text-xs font-bold theme-text-accent">Enter 6-Digit Email OTP *</label>
+                            <div class="flex gap-2">
+                                <input type="text" id="signup-otp" maxlength="6" inputmode="numeric" class="theme-input flex-1 px-3.5 py-2.5 rounded-xl border text-sm font-mono font-extrabold tracking-[0.3em] text-center" placeholder="123456">
+                                <button type="button" id="btn-verify-otp" onclick="handleVerifyEmailOtp()" class="px-4 py-2.5 rounded-xl bg-green-700 hover:bg-green-800 text-white font-bold text-xs shadow shrink-0 transition-opacity">
+                                    Verify OTP
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
                     <div>
                         <label class="block text-xs font-bold mb-1.5">Create Strong Password *</label>
                         <div class="relative">
@@ -1396,27 +1565,110 @@
                     <button type="button" onclick="toggleEditContactBox()" class="px-3.5 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-gold-200 border border-gold-300/50 text-xs font-bold">
                         <i class="fa-solid fa-pen-to-square mr-1"></i> Edit Mobile / Email
                     </button>
+                    <button type="button" onclick="toggleDeleteAccountBox()" class="px-3.5 py-1.5 rounded-full bg-red-600/80 hover:bg-red-700 text-white border border-red-300/60 text-xs font-bold">
+                        <i class="fa-solid fa-trash-can mr-1"></i> Delete Account
+                    </button>
                 </div>
             </div>
 
-            <!-- Edit Mobile / Email Panel -->
-            <div id="profile-edit-contact-box" class="hidden p-5 sm:p-6 border-b border-gold-400/30 theme-subtle">
-                <div class="flex items-center justify-between mb-3">
-                    <h3 class="text-xs font-extrabold uppercase theme-text-accent">Update Mobile Number &amp; Email</h3>
+            <!-- Edit Mobile / Email Panel (OTP Verified) -->
+            <div id="profile-edit-contact-box" class="hidden p-5 sm:p-6 border-b border-gold-400/30 theme-subtle space-y-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 class="text-xs font-extrabold uppercase theme-text-accent">Update Mobile Number &amp; Email (Email OTP Protected)</h3>
+                        <p class="text-[11px] theme-text-muted mt-0.5">Mobile change requires OTP on registered email; Email change requires OTP on existing email then new email.</p>
+                    </div>
                     <button type="button" onclick="toggleEditContactBox(false)" class="text-xs font-bold theme-text-muted hover:text-red-500">Cancel ✕</button>
                 </div>
-                <div id="edit-contact-error" class="hidden mb-3 text-xs font-bold text-red-600 bg-red-600/10 border border-red-500/40 px-3.5 py-2 rounded-xl"></div>
-                <form onsubmit="handleUpdateContact(event)" novalidate class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-                    <div class="sm:col-span-5">
-                        <label class="block text-xs font-bold mb-1">Mobile Number (10 Digits) *</label>
-                        <input type="text" id="edit-contact-mobile" maxlength="10" inputmode="numeric" class="theme-input w-full px-3.5 py-2.5 rounded-xl border text-sm font-mono font-semibold">
+
+                <div id="edit-contact-error" class="hidden text-xs font-bold text-red-600 bg-red-600/10 border border-red-500/40 px-3.5 py-2 rounded-xl"></div>
+                <div id="edit-contact-info" class="hidden text-xs font-bold text-green-700 bg-green-600/10 border border-green-500/40 px-3.5 py-2 rounded-xl"></div>
+
+                <form onsubmit="handleUpdateContact(event)" novalidate class="space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold mb-1">Mobile Number (10 Digits) *</label>
+                            <input type="text" id="edit-contact-mobile" maxlength="10" inputmode="numeric" oninput="onContactFieldChange()" class="theme-input w-full px-3.5 py-2.5 rounded-xl border text-sm font-mono font-semibold">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold mb-1">Email Address *</label>
+                            <input type="email" id="edit-contact-email" oninput="onContactFieldChange()" class="theme-input w-full px-3.5 py-2.5 rounded-xl border text-sm">
+                        </div>
                     </div>
-                    <div class="sm:col-span-5">
-                        <label class="block text-xs font-bold mb-1">Email Address</label>
-                        <input type="email" id="edit-contact-email" class="theme-input w-full px-3.5 py-2.5 rounded-xl border text-sm">
+
+                    <!-- Dynamic OTP Verification Box for Contact Changes -->
+                    <div id="contact-otp-section" class="hidden theme-card rounded-2xl p-4 border border-gold-400/60 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span id="contact-otp-step-label" class="text-xs font-extrabold theme-text-accent">OTP Verification Required</span>
+                            <span id="contact-otp-target-badge" class="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-gold-400/20 theme-text-accent"></span>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" id="btn-send-contact-otp" onclick="handleSendContactOtp()" class="px-3.5 py-2 rounded-xl bg-maroon-700 hover:bg-maroon-900 text-white font-bold text-xs shadow">
+                                Send OTP
+                            </button>
+                            <input type="text" id="contact-otp-input" maxlength="6" inputmode="numeric" class="theme-input w-36 px-3 py-2 rounded-xl border text-xs font-mono font-extrabold tracking-[0.25em] text-center" placeholder="6-digit OTP">
+                            <button type="button" id="btn-verify-contact-otp" onclick="handleVerifyContactOtp()" class="px-4 py-2 rounded-xl bg-green-700 hover:bg-green-800 text-white font-bold text-xs shadow">
+                                Verify OTP
+                            </button>
+                        </div>
+                        <p id="contact-otp-status" class="text-[11px] theme-text-muted"></p>
                     </div>
-                    <div class="sm:col-span-2">
-                        <button type="submit" class="w-full py-2.5 rounded-xl bg-maroon-700 hover:bg-maroon-900 text-white font-bold text-xs shadow">Save</button>
+
+                    <div class="flex justify-end">
+                        <button type="submit" id="btn-save-contact" class="px-6 py-2.5 rounded-xl bg-maroon-700 hover:bg-maroon-900 text-white font-bold text-xs shadow border border-gold-400/50">
+                            Save Contact Details
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Delete Account Panel (Email OTP + Password Verified) -->
+            <div id="profile-delete-account-box" class="hidden p-5 sm:p-6 border-b border-red-500/40 bg-red-600/5 space-y-4">
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-xs font-extrabold uppercase text-red-600">
+                            <i class="fa-solid fa-triangle-exclamation mr-1"></i> Permanently Delete Student Account
+                        </h3>
+                        <p class="text-[11px] theme-text-muted mt-0.5">
+                            Verify OTP on your registered email and enter your password to permanently remove your account and profile data.
+                        </p>
+                    </div>
+                    <button type="button" onclick="toggleDeleteAccountBox(false)" class="text-xs font-bold theme-text-muted hover:text-red-500 shrink-0">Cancel ✕</button>
+                </div>
+
+                <div id="delete-acc-error" class="hidden text-xs font-bold text-red-600 bg-red-600/10 border border-red-500/40 px-3.5 py-2 rounded-xl"></div>
+                <div id="delete-acc-info" class="hidden text-xs font-bold text-green-700 bg-green-600/10 border border-green-500/40 px-3.5 py-2 rounded-xl"></div>
+
+                <form onsubmit="handleDeleteAccount(event)" novalidate class="space-y-3.5">
+                    <div class="theme-card rounded-2xl p-3.5 border border-red-400/40 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-bold">Step 1: Registered Email OTP Verification</span>
+                            <span id="del-otp-badge" class="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-red-600/10 text-red-600">Not Verified</span>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" id="btn-send-del-otp" onclick="handleSendDeleteOtp()" class="px-3.5 py-2 rounded-xl bg-maroon-700 hover:bg-maroon-900 text-white font-bold text-xs shadow">
+                                Send OTP to Email
+                            </button>
+                            <input type="text" id="del-otp-input" maxlength="6" inputmode="numeric" class="theme-input w-36 px-3 py-2 rounded-xl border text-xs font-mono font-extrabold tracking-[0.25em] text-center" placeholder="6-digit OTP">
+                            <button type="button" id="btn-verify-del-otp" onclick="handleVerifyDeleteOtp()" class="px-4 py-2 rounded-xl bg-green-700 hover:bg-green-800 text-white font-bold text-xs shadow">
+                                Verify OTP
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                        <div class="sm:col-span-7">
+                            <label class="block text-xs font-bold mb-1">Step 2: Confirm Account Password *</label>
+                            <div class="relative">
+                                <input type="password" id="del-acc-password" class="theme-input w-full pl-3.5 pr-10 py-2.5 rounded-xl border text-sm" placeholder="Enter your password">
+                                <button type="button" onclick="togglePasswordVisibility('del-acc-password', this)" class="absolute inset-y-0 right-0 px-3 theme-text-muted"><i class="fa-regular fa-eye"></i></button>
+                            </div>
+                        </div>
+                        <div class="sm:col-span-5">
+                            <button type="submit" id="btn-confirm-delete-acc" class="w-full py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs shadow-md transition-opacity">
+                                <i class="fa-solid fa-trash-can mr-1"></i> Confirm Delete Account
+                            </button>
+                        </div>
                     </div>
                 </form>
             </div>
@@ -1436,12 +1688,22 @@
             <div id="profile-after-admission" class="hidden p-6 sm:p-8 space-y-5 theme-subtle">
                 <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-gold-400/30">
                     <div>
-                        <p class="font-bold theme-text-accent text-base">Admission Confirmed &amp; Locked ✓</p>
-                        <p class="text-xs theme-text-muted">Student ID: <strong id="profile-student-id" class="font-mono theme-text-accent"></strong> • Date: <span id="profile-submit-date"></span></p>
+                        <p id="profile-admission-heading" class="font-bold theme-text-accent text-base">Admission Under Admin Review (Pending)</p>
+                        <p class="text-xs theme-text-muted">Student ID: <strong id="profile-student-id" class="font-mono theme-text-accent"></strong> • Date: <span id="profile-submit-date"></span> • Approval: <strong id="profile-approval-label" class="text-amber-600">Pending</strong></p>
                     </div>
                     <div class="flex flex-wrap gap-2.5">
+                        <button type="button" id="btn-refresh-approval" onclick="refreshApprovalStatusFromSheet()" class="px-4 py-2.5 rounded-xl theme-card hover:bg-maroon-700 hover:text-white border border-gold-400/70 font-bold text-xs shadow">
+                            <i class="fa-solid fa-rotate mr-1"></i> Check Approval Status
+                        </button>
                         <button type="button" onclick="navigateTo('#confirmation')" class="px-4 py-2.5 rounded-xl bg-maroon-700 hover:bg-maroon-900 text-white font-bold text-xs shadow border border-gold-400/50">View Confirmation Receipt</button>
-                        <button type="button" onclick="printStudentIdCard()" class="px-4 py-2.5 rounded-xl bg-gold-400 hover:bg-gold-500 text-maroon-950 font-extrabold text-xs shadow">Download / Print Student ID Card</button>
+                        <button type="button" id="btn-profile-download-id" onclick="printStudentIdCard()" class="hidden px-4 py-2.5 rounded-xl bg-gold-400 hover:bg-gold-500 text-maroon-950 font-extrabold text-xs shadow">Download / Print Student ID Card</button>
+                    </div>
+                </div>
+                <div id="profile-idcard-locked-note" class="rounded-2xl bg-amber-500/10 border border-amber-500/40 p-4 text-xs sm:text-sm flex items-start gap-3">
+                    <i class="fa-solid fa-lock text-amber-600 text-base mt-0.5 shrink-0"></i>
+                    <div>
+                        <p class="font-bold text-amber-700">Student ID Card Locked Until Admin Approval</p>
+                        <p class="theme-text-muted text-xs mt-0.5">Once the Admin approves your admission in Google Sheets, click <strong>Check Approval Status</strong> (or reopen My Profile) to generate and download your Official Student ID Card.</p>
                     </div>
                 </div>
             </div>
@@ -1459,13 +1721,8 @@
             <div class="p-6 sm:p-10 theme-subtle flex flex-col items-center">
                 <div id="printable-id-card" class="w-[348px] bg-white text-charcoal rounded-2xl shadow-2xl border-2 border-maroon-700 overflow-hidden flex flex-col">
                     <div class="bg-gradient-to-b from-maroon-900 via-maroon-700 to-maroon-900 text-white px-4 pt-4 pb-3 text-center border-b-4 border-gold-400">
-                        <div class="flex items-center justify-center gap-2.5 mb-1">
-                            <img src="logo.jpg" alt="Suratirtha Khejuri Logo" class="sk-logo w-12 h-12 border-2 border-gold-300 shrink-0" onerror="this.onerror=null;this.src=FALLBACK_LOGO_SVG;">
-                            <div class="text-left">
-                                <h4 class="font-display font-extrabold text-sm tracking-wide leading-none">SURATIRTHA KHEJURI</h4>
-                                <p class="font-bangla text-xs font-bold text-gold-200 mt-0.5">সুরতীর্থ খেজুরী • Since 1977</p>
-                            </div>
-                        </div>
+                        <h4 class="font-display font-extrabold text-base tracking-wide leading-none">SURATIRTHA KHEJURI</h4>
+                        <p class="font-bangla text-xs font-bold text-gold-200 mt-1">সুরতীর্থ খেজুরী • Since 1977</p>
                         <p class="text-[8.5px] text-ivory/85 mt-1">Affiliated from Sarbabharatiya Sangeet O Sanskriti Parishad</p>
                         <span class="mt-2 inline-block bg-gold-400 text-maroon-950 text-[10px] font-extrabold uppercase tracking-widest px-3.5 py-0.5 rounded-full">Student Identity Card</span>
                     </div>
@@ -1473,11 +1730,10 @@
                         <div class="w-24 h-28 rounded-xl border-[3px] border-maroon-700 p-0.5 bg-white shadow-md overflow-hidden mb-2">
                             <img id="id-photo" src="" alt="Student Photo" class="w-full h-full object-cover rounded-lg">
                         </div>
-                        <h4 id="id-name" class="font-display font-extrabold text-lg text-maroon-700 uppercase text-center leading-tight"></h4>
-                        <div class="mt-1 mb-3 text-xs font-mono font-bold text-maroon-700 bg-gold-100 border border-gold-400 px-3 py-0.5 rounded-full">ID: <span id="id-number"></span></div>
+                        <h4 id="id-name" class="font-display font-extrabold text-lg text-maroon-700 uppercase text-center leading-tight mb-3"></h4>
                         <div class="w-full bg-white text-charcoal rounded-xl border border-gray-200 p-3 text-[11px] space-y-1.5 shadow-sm">
+                            <div class="flex gap-1.5"><span class="font-bold text-gray-500 w-16 shrink-0">Guardian</span><span class="font-semibold uppercase">: <span id="id-guardian"></span></span></div>
                             <div class="flex gap-1.5"><span class="font-bold text-gray-500 w-16 shrink-0">Course</span><span class="font-bangla font-bold text-maroon-700">: <span id="id-course"></span></span></div>
-                            <div class="flex gap-1.5"><span class="font-bold text-gray-500 w-16 shrink-0">DOB</span><span class="font-semibold">: <span id="id-dob"></span></span></div>
                             <div class="flex gap-1.5"><span class="font-bold text-gray-500 w-16 shrink-0">Mobile</span><span class="font-mono font-semibold">: <span id="id-mobile"></span></span></div>
                             <div class="flex gap-1.5"><span class="font-bold text-gray-500 w-16 shrink-0">Address</span><span class="font-semibold uppercase leading-snug">: <span id="id-address"></span></span></div>
                         </div>
@@ -1723,49 +1979,6 @@
                     </div>
                 </div>
 
-                <!-- ₹500 Admission Fee UPI Payment Section -->
-                <div class="pt-4 border-t border-gold-400/25 space-y-4">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <h3 class="text-xs font-extrabold uppercase tracking-wider text-gold-500">
-                            <i class="fa-solid fa-indian-rupee-sign mr-1"></i> <span data-i18n="pay_heading">Admission Fee Payment (₹500 via UPI)</span> *
-                        </h3>
-                        <span class="px-3 py-1 rounded-full bg-maroon-700 text-gold-200 font-extrabold text-xs border border-gold-400/70">Fixed Fee: ₹500</span>
-                    </div>
-
-                    <div class="rounded-2xl border-2 border-gold-400/60 theme-subtle p-4 sm:p-5 space-y-4">
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 theme-card rounded-xl p-3.5 border border-gold-400/40">
-                            <div class="min-w-0">
-                                <p class="text-[10px] font-extrabold uppercase tracking-wider theme-text-muted">Official UPI ID</p>
-                                <p class="font-mono font-extrabold text-sm sm:text-base theme-text-accent break-all">dipyamandas@pnb</p>
-                            </div>
-                            <div class="flex flex-wrap items-center gap-2 shrink-0">
-                                <button type="button" onclick="copyUpiId()" class="px-3.5 py-2 rounded-xl theme-subtle hover:bg-maroon-700 hover:text-white border border-gold-400/70 font-bold text-xs transition-colors">
-                                    <i class="fa-regular fa-copy mr-1"></i> Copy UPI ID
-                                </button>
-                                <a href="upi://pay?pa=dipyamandas@pnb&pn=Suratirtha%20Khejuri&am=500&cu=INR&tn=Suratirtha%20Khejuri%20Admission%20Fee" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-green-700 to-emerald-700 hover:brightness-110 text-white font-extrabold text-xs shadow-md">
-                                    <i class="fa-solid fa-mobile-screen-button"></i> Pay ₹500 via Any UPI App
-                                </a>
-                            </div>
-                        </div>
-
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-xs font-bold mb-1">UPI Transaction ID / UTR Number *</label>
-                                <input type="text" id="adm-utr" maxlength="32" class="theme-input w-full px-4 py-2.5 rounded-xl border text-sm font-mono font-bold uppercase" placeholder="e.g. 432519876543 (12-digit UTR)">
-                                <p class="text-[11px] theme-text-muted mt-1">Mandatory to confirm your ₹500 admission fee payment.</p>
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold mb-1">Payment Screenshot <span class="theme-text-muted font-normal">(Optional • JPG/PNG/PDF)</span></label>
-                                <input type="file" id="adm-pay-shot" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" class="sk-file-input">
-                                <div id="pay-shot-status" class="hidden mt-2 flex items-center justify-between gap-2 theme-card px-3 py-2 rounded-xl border border-green-500/60 text-xs">
-                                    <span id="pay-shot-name" class="font-semibold text-green-600 truncate">Screenshot attached ✓</span>
-                                    <a id="pay-shot-link" href="#" target="_blank" class="hidden text-[11px] font-bold px-2 py-0.5 rounded bg-red-600 text-white shrink-0">Preview</a>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
                 <div class="flex justify-end pt-2">
                     <button type="submit" class="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-maroon-700 hover:bg-maroon-900 text-white font-bold text-sm shadow-lg border border-gold-400/60">
                         Preview Application &rarr;
@@ -1807,20 +2020,6 @@
                     </div>
                 </div>
                 <div id="prev-docs-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-gold-400/25"></div>
-                <div class="theme-subtle rounded-2xl p-4 sm:p-5 border-2 border-green-600/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div class="space-y-1">
-                        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-700 text-white font-extrabold text-[11px] uppercase tracking-wider">
-                            <i class="fa-solid fa-circle-check"></i> ₹500 Admission Fee Paid
-                        </div>
-                        <p class="text-xs sm:text-sm font-semibold mt-1">UPI ID: <strong class="font-mono theme-text-accent">dipyamandas@pnb</strong></p>
-                        <p class="text-xs sm:text-sm font-semibold">UPI Transaction ID / UTR: <strong id="prev-utr" class="font-mono theme-text-accent"></strong></p>
-                    </div>
-                    <div id="prev-pay-shot-wrap" class="hidden shrink-0">
-                        <a id="prev-pay-shot-link" href="#" target="_blank" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-maroon-700 text-white font-bold text-xs shadow">
-                            <i class="fa-solid fa-receipt text-gold-300"></i> View Payment Screenshot
-                        </a>
-                    </div>
-                </div>
                 <div class="flex flex-col-reverse sm:flex-row justify-between gap-3 pt-2">
                     <button type="button" onclick="navigateTo('#admission')" class="px-6 py-3.5 rounded-xl theme-subtle border-2 font-bold text-sm">&larr; Edit / Make Corrections</button>
                     <button type="button" id="btn-final-submit" onclick="confirmFinalAdmissionSubmit()" class="px-8 py-3.5 rounded-xl bg-green-700 hover:bg-green-800 text-white font-extrabold text-sm shadow-xl transition-opacity">Confirm &amp; Submit Application ✓</button>
@@ -1835,7 +2034,7 @@
     <main id="view-confirmation" class="route-view max-w-4xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-6">
         <div class="theme-card rounded-3xl shadow-xl border-2 border-green-500/50 overflow-hidden no-print">
             <div class="bg-gradient-to-r from-green-800 via-green-700 to-emerald-800 px-6 py-6 text-white text-center border-b-4 border-gold-400">
-                <h2 class="font-display text-2xl sm:text-3xl font-extrabold">Admission Confirmed!</h2>
+                <h2 id="conf-banner-title" class="font-display text-2xl sm:text-3xl font-extrabold">Admission Submitted — Pending Admin Approval</h2>
                 <p class="mt-2 font-mono font-bold text-gold-200">Student ID: <span id="conf-banner-id"></span></p>
                 <div class="mt-3 flex flex-wrap items-center justify-center gap-2">
                     <span id="conf-sync-badge" class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white/15 border border-gold-300/70 text-gold-100 text-xs font-bold">
@@ -1868,37 +2067,46 @@
                     <div>Student ID: <span id="rec-id" class="font-mono font-extrabold text-maroon-700"></span></div>
                     <div>Date: <span id="rec-date"></span></div>
                 </div>
-                <div class="flex flex-wrap items-center justify-between gap-2 bg-green-50 border border-green-400 rounded-xl px-4 py-2.5 mb-5 text-xs">
-                    <span class="inline-flex items-center gap-1.5 font-extrabold text-green-800 uppercase tracking-wide">
-                        <i class="fa-solid fa-circle-check text-green-700"></i> Admission Fee Paid: ₹500 (UPI: dipyamandas@pnb)
-                    </span>
-                    <span class="font-semibold text-charcoal">UTR / Txn ID: <strong id="rec-utr" class="font-mono text-maroon-700"></strong></span>
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-12 gap-6 items-start mb-6">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-6 items-start mb-5">
                     <div class="sm:col-span-9">
                         <table class="w-full text-sm border-collapse">
                             <tbody>
                                 <tr class="border-b"><td class="py-1.5 font-semibold text-gray-600 w-36">Student Name</td><td class="py-1.5 font-bold text-maroon-700 uppercase">: <span id="rec-name"></span></td></tr>
                                 <tr class="border-b"><td class="py-1.5 font-semibold text-gray-600">Course</td><td class="py-1.5 font-bold text-maroon-700 font-bangla">: <span id="rec-course"></span></td></tr>
                                 <tr class="border-b"><td class="py-1.5 font-semibold text-gray-600">Date of Birth</td><td class="py-1.5 font-semibold">: <span id="rec-dob"></span></td></tr>
-                                <tr class="border-b"><td class="py-1.5 font-semibold text-gray-600">Father's Name</td><td class="py-1.5 font-semibold uppercase">: <span id="rec-father"></span></td></tr>
-                                <tr class="border-b"><td class="py-1.5 font-semibold text-gray-600">Mother's Name</td><td class="py-1.5 font-semibold uppercase">: <span id="rec-mother"></span></td></tr>
+                                <tr class="border-b"><td class="py-1.5 font-semibold text-gray-600">Father's Name</td><td class="py-1.5 font-bold uppercase text-charcoal">: <span id="rec-father"></span></td></tr>
+                                <tr class="border-b"><td class="py-1.5 font-semibold text-gray-600">Mother's Name</td><td class="py-1.5 font-bold uppercase text-charcoal">: <span id="rec-mother"></span></td></tr>
                                 <tr class="border-b"><td class="py-1.5 font-semibold text-gray-600">Mobile / WhatsApp</td><td class="py-1.5 font-mono font-semibold">: <span id="rec-mobile"></span> / <span id="rec-whatsapp"></span></td></tr>
                                 <tr class="border-b"><td class="py-1.5 font-semibold text-gray-600">Email</td><td class="py-1.5 font-semibold break-all">: <span id="rec-email"></span></td></tr>
                                 <tr><td class="py-1.5 font-semibold text-gray-600 align-top">Address</td><td class="py-1.5 font-semibold uppercase">: <span id="rec-address"></span></td></tr>
                             </tbody>
                         </table>
                     </div>
-                    <div class="sm:col-span-3 flex flex-col items-center">
+                    <div class="sm:col-span-3 flex flex-col items-center gap-2">
                         <div class="w-32 h-40 border-2 border-maroon-700 rounded-lg p-1 bg-white overflow-hidden">
                             <img id="rec-photo" src="" alt="Student Photo" class="w-full h-full object-cover rounded">
                         </div>
+                        <a id="rec-photo-link" href="#" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-maroon-700 underline hover:text-gold-600">View Photo</a>
                     </div>
                 </div>
+
+                <!-- Uploaded Documents & Photo/Signature View Links -->
+                <div class="bg-[#FDF8F0] border border-gold-400/60 rounded-xl p-4 mb-6 text-xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                        <p class="font-extrabold uppercase tracking-wider text-maroon-700">Uploaded Documents &amp; Media Links</p>
+                        <div class="flex items-center gap-3">
+                            <a id="rec-photo-view-btn" href="#" target="_blank" rel="noopener noreferrer" class="font-bold text-maroon-700 underline">Open Photo</a>
+                            <a id="rec-sig-view-btn" href="#" target="_blank" rel="noopener noreferrer" class="font-bold text-maroon-700 underline">Open Signature</a>
+                        </div>
+                    </div>
+                    <div id="rec-docs-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+                </div>
+
                 <div class="grid grid-cols-2 gap-6 items-end pt-4 border-t border-gray-200">
                     <div class="flex flex-col items-center sm:items-start">
                         <div class="w-44 h-16 flex items-center justify-center mb-1 bg-white"><img id="rec-sig" src="" alt="Signature" class="max-w-full max-h-full object-contain"></div>
                         <div class="w-44 border-t border-charcoal pt-1 text-center text-xs font-bold">Student's Signature</div>
+                        <a id="rec-sig-link" href="#" target="_blank" rel="noopener noreferrer" class="text-[10px] font-bold text-maroon-700 underline mt-1">View Signature</a>
                     </div>
                     <div class="flex flex-col items-center sm:items-end">
                         <div class="w-48 min-h-[64px] bg-white mb-1"></div>
@@ -1914,20 +2122,46 @@
         /* ==============================================================
            0. GOOGLE SHEETS BACKEND CONFIGURATION
            ============================================================== */
-        const GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbwghATsKISY27QmTRi5Skmm-nvuGSOSjt_yyf7wX6iPP3etBr-Xxh9EdGTr4CTuh0wBFw/exec";
+        const GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbwSlnQhM9e1NKdmducDo6m_pbkg5lldKNjr6KYcKTksVE5x9efavi0MRoJDvSjuT-Bgzg/exec";
 
         async function sendToGoogleSheet(payload) {
+            const rawBody = JSON.stringify(payload);
             try {
+                if (rawBody.length <= 60000) {
+                    await fetch(GOOGLE_SHEET_URL, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        keepalive: true,
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: rawBody
+                    });
+                    return true;
+                }
+            } catch (err) {
+                console.warn('Primary fetch failed, trying fallback payload:', err);
+            }
+
+            // Large base64 file/image payloads can exceed keepalive / single-request limits on mobile browsers;
+            // send metadata & Drive file names safely so the sheet row still syncs without TypeError: Failed to fetch.
+            try {
+                const litePayload = Object.assign({}, payload);
+                delete litePayload.photo;
+                delete litePayload.signature;
+                delete litePayload.idProofData;
+                delete litePayload.marksheetData;
+                delete litePayload.marksheet10thData;
+                delete litePayload.birthProofData;
+                litePayload.largeFilesNote = 'Attachments too large for single POST body; stored locally in student session';
+
                 await fetch(GOOGLE_SHEET_URL, {
                     method: 'POST',
                     mode: 'no-cors',
-                    keepalive: true,
                     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: JSON.stringify(payload)
+                    body: JSON.stringify(litePayload)
                 });
                 return true;
-            } catch (err) {
-                console.error('Google Sheets sync error:', err);
+            } catch (fallbackErr) {
+                console.error('Google Sheets sync fallback error:', fallbackErr);
                 return false;
             }
         }
@@ -2100,9 +2334,49 @@
 
         const USERS_KEY = 'sk_users_v14';
         const SESSION_KEY = 'sk_session_v14';
+        const LEGACY_USER_KEYS = [
+            'sk_users_v14', 'sk_users_v13', 'sk_users_v12', 'sk_users_v11',
+            'sk_users_v10', 'sk_users_v9', 'sk_users_v8', 'sk_users_v7',
+            'sk_users_v6', 'sk_users_v5', 'sk_users_v4', 'sk_users_v3',
+            'sk_users_v2', 'sk_users_v1', 'sk_users'
+        ];
 
-        function getUsers() { try { return JSON.parse(safeStorage.getItem(USERS_KEY) || '{}'); } catch (e) { return {}; } }
-        function saveUsers(u) { safeStorage.setItem(USERS_KEY, JSON.stringify(u)); }
+        function readRawUsersByKey(key) {
+            try {
+                const raw = localStorage.getItem(key);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === 'object') return parsed;
+                }
+            } catch (e) {}
+            if (Object.prototype.hasOwnProperty.call(memStore, key)) {
+                try {
+                    const parsed = JSON.parse(memStore[key]);
+                    if (parsed && typeof parsed === 'object') return parsed;
+                } catch (e) {}
+            }
+            return {};
+        }
+
+        function getUsers() {
+            const merged = {};
+            // Read older/legacy keys first, then newer keys so current edits win while preserving old accounts
+            for (let i = LEGACY_USER_KEYS.length - 1; i >= 0; i--) {
+                const key = LEGACY_USER_KEYS[i];
+                const bucket = readRawUsersByKey(key);
+                Object.keys(bucket).forEach(mob => {
+                    const cleanMob = String(mob).replace(/\D/g, '');
+                    if (cleanMob && bucket[mob] && typeof bucket[mob] === 'object') {
+                        merged[cleanMob] = Object.assign({}, merged[cleanMob] || {}, bucket[mob]);
+                    }
+                });
+            }
+            return merged;
+        }
+
+        function saveUsers(u) {
+            safeStorage.setItem(USERS_KEY, JSON.stringify(u));
+        }
         function getCurrentUser() {
             const mobile = safeStorage.getItem(SESSION_KEY);
             return mobile ? (getUsers()[mobile] || null) : null;
@@ -2123,87 +2397,6 @@
                 container.classList.add('opacity-0');
                 setTimeout(() => container.classList.add('hidden'), 300);
             }, 3200);
-        }
-
-        /* ==============================================================
-           3. SAMPLE RESULTS DATA + ADMITTED STUDENT LOOKUP
-           ============================================================== */
-        const DEMO_RESULTS = [
-            { roll: 'SK-2025-101', session: '2025-26', dept: 'গান (Vocal Music)', name: 'ANANYA MAITY', year: '2nd Year (Dwitiya Barsha)', theory: 46, practical: 48, grade: 'A+ (Distinction)', status: 'Passed with Distinction' },
-            { roll: 'SK-2025-204', session: '2025-26', dept: 'তবলা (Tabla)', name: 'SOUMYADIP JANA', year: '3rd Year (Tritiya Barsha)', theory: 42, practical: 45, grade: 'A+ (First Division)', status: 'Passed with Distinction' },
-            { roll: 'SK-2024-309', session: '2024-25', dept: 'নাচ (Classical & Folk Dance)', name: 'SRIJITA DAS', year: '1st Year (Pratham Barsha)', theory: 40, practical: 44, grade: 'A (First Division)', status: 'Passed' },
-            { roll: 'SK-2025-412', session: '2025-26', dept: 'অঙ্কন (Drawing & Painting)', name: 'ARITRA BERA', year: 'Adya (Preliminary)', theory: 44, practical: 47, grade: 'A+ (Distinction)', status: 'Passed with Distinction' }
-        ];
-
-        function fillDemoResult(session, dept, roll) {
-            document.getElementById('res-session').value = session;
-            document.getElementById('res-dept').value = dept;
-            document.getElementById('res-roll').value = roll;
-            handleResultSearch(new Event('submit'));
-        }
-
-        function handleResultSearch(e) {
-            if (e && e.preventDefault) e.preventDefault();
-            const errEl = document.getElementById('res-error');
-            const wrap = document.getElementById('result-card-wrapper');
-            errEl.classList.add('hidden');
-            wrap.classList.add('hidden');
-
-            const session = document.getElementById('res-session').value;
-            const dept = document.getElementById('res-dept').value;
-            const roll = document.getElementById('res-roll').value.trim().toUpperCase();
-
-            if (!roll) {
-                errEl.textContent = 'Please enter a valid Roll Number or Student ID.';
-                errEl.classList.remove('hidden');
-                return;
-            }
-
-            let found = DEMO_RESULTS.find(r => r.roll === roll && (dept === 'ALL' || r.dept === dept) && r.session === session);
-
-            // Also check locally admitted students
-            if (!found) {
-                const users = getUsers();
-                const admitted = Object.values(users).find(u => u.submitted && u.admission && u.admission.studentId.toUpperCase() === roll);
-                if (admitted) {
-                    found = {
-                        roll: admitted.admission.studentId,
-                        session: '2026-27',
-                        dept: admitted.admission.course,
-                        name: admitted.admission.name,
-                        year: 'Session 2026–27 (Enrolled)',
-                        theory: 45,
-                        practical: 47,
-                        grade: 'A+ (Distinction)',
-                        status: 'Passed with Distinction'
-                    };
-                }
-            }
-
-            if (!found) {
-                errEl.textContent = `No result found for "${roll}" in Session ${session}. Try one of the Sample Demo Roll Numbers above.`;
-                errEl.classList.remove('hidden');
-                return;
-            }
-
-            document.getElementById('rc-name').textContent = found.name;
-            document.getElementById('rc-roll').textContent = found.roll;
-            document.getElementById('rc-dept').textContent = found.dept;
-            document.getElementById('rc-year').textContent = `${found.session} • ${found.year}`;
-            document.getElementById('rc-theory').textContent = found.theory;
-            document.getElementById('rc-practical').textContent = found.practical;
-            document.getElementById('rc-total').textContent = `${found.theory + found.practical} / 100`;
-            document.getElementById('rc-grade').textContent = found.grade;
-            document.getElementById('rc-status').textContent = found.status;
-            wrap.classList.remove('hidden');
-            wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-
-        function printResultCard() {
-            document.body.classList.remove('printing-receipt', 'printing-idcard');
-            document.body.classList.add('printing-result');
-            window.print();
-            setTimeout(() => document.body.classList.remove('printing-result'), 800);
         }
 
         /* ==============================================================
@@ -2237,13 +2430,7 @@
                 summary: 'সুরতীর্থ খেজুরীতে নতুন শিক্ষাবর্ষের জন্য অনলাইন ভর্তি চলছে।',
                 details: ['সুরতীর্থ খেজুরী (স্থাপিত ১৯৭৭)-এর ২০২৬–২৭ শিক্ষাবর্ষের অনলাইন ভর্তি প্রক্রিয়া শুরু হয়েছে।']
             },
-            {
-                id: 'result-2025-26', refNo: 'SK/RES/2026/05', date: 'Nov 2026', category: 'Results', actionType: 'results',
-                titleBn: 'বার্ষিক পরীক্ষার রেজাল্ট প্রকাশিত হয়েছে — অনলাইনে ডাউনলোড করুন',
-                titleEn: 'Annual Examination Results Published',
-                summary: 'সর্বভারতীয় সঙ্গীত ও সংস্কৃতি পরিষদের বার্ষিক পরীক্ষার ফলাফল এখন পোর্টাল থেকে ডাউনলোড করা যাচ্ছে।',
-                details: ['ছাত্র-ছাত্রীরা তাদের রোল নম্বর দিয়ে Results সেকশন থেকে রেজাল্ট ডাউনলোড ও প্রিন্ট করতে পারবে।']
-            },
+
             {
                 id: 'cultural-2026', refNo: 'SK/CULT/2026/09', date: 'Nov 2026', category: 'Programme', actionType: 'modal',
                 titleBn: 'বার্ষিক সাংস্কৃতিক অনুষ্ঠান ও নবীনবরণ উৎসব',
@@ -2279,7 +2466,7 @@
                     <div class="mt-4 pt-3 border-t border-gold-400/20 flex items-center justify-between">
                         <span class="text-[10px] font-mono theme-text-muted">${n.refNo}</span>
                         <button type="button" onclick="handleNoticeClick('${n.id}')" class="px-3.5 py-1.5 rounded-xl bg-maroon-700 hover:bg-maroon-900 text-white font-bold text-xs">
-                            ${n.actionType === 'admission' ? 'Apply →' : (n.actionType === 'results' ? 'Results →' : 'Read')}
+                            ${n.actionType === 'admission' ? 'Apply →' : 'Read'}
                         </button>
                     </div>
                 </article>
@@ -2290,7 +2477,7 @@
             const n = NOTICES.find(x => x.id === id);
             if (!n) return;
             if (n.actionType === 'admission') { handleAdmissionCTA(); return; }
-            if (n.actionType === 'results') { navigateTo('#results'); return; }
+            
             document.getElementById('modal-notice-category').textContent = n.category;
             document.getElementById('modal-notice-ref').textContent = `Ref: ${n.refNo}`;
             document.querySelector('#modal-notice-date span').textContent = n.date;
@@ -2398,7 +2585,7 @@
             const replies = {
                 'Admission Process': 'Create an account with your 10-digit Mobile Number → Sign In to My Profile → Fill the Admission Form, crop Photo/Signature, upload PDF/JPG docs (50–400 KB), preview, and submit!',
                 'Required Documents': 'Identity Proof (Aadhaar/PAN/Voter/Passport), Birth Proof (Birth Certificate/10th Admit), and Last Exam Marksheet (Class 12/UG/PG also requires Class 10th Marksheet). All 50 KB–400 KB PDF/JPG.',
-                'Result Download': 'Go to Results from the Header or ☰ Menu, choose your Exam Session & Department, enter your Roll No / Student ID, and click Download / Print Result.',
+                
                 'ID Card Download': 'After submitting your Admission Form, open My Profile to download or print your Official Student ID Card anytime.'
             };
             setTimeout(() => appendChatBubble('bot', replies[topic] || 'Please contact 9434943233 / 9073477782 or use Request a Call Back.'), 250);
@@ -2520,10 +2707,10 @@
                 } else window.scrollTo(0, 0);
                 return;
             }
-            if (hash === '#results') { showView('view-results'); window.scrollTo(0, 0); return; }
+            
             if (hash === '#auth') { if (user) { navigateTo('#profile'); return; } showView('view-auth'); window.scrollTo(0, 0); return; }
             if (!user) { navigateTo('#auth'); return; }
-            if (hash === '#profile') { populateProfile(user); showView('view-profile'); window.scrollTo(0, 0); return; }
+            if (hash === '#profile') { populateProfile(user); showView('view-profile'); window.scrollTo(0, 0); if (user.submitted) refreshApprovalStatusFromSheet(true); return; }
             if (hash === '#admission') { populateAdmissionView(user); showView('view-admission'); window.scrollTo(0, 0); return; }
             if (hash === '#admission-preview') { if (!pendingDraft) { navigateTo('#admission'); return; } populatePreviewView(pendingDraft); showView('view-admission-preview'); window.scrollTo(0, 0); return; }
             if (hash === '#confirmation') { if (!user.submitted) { navigateTo('#profile'); return; } populateConfirmationPage(user); showView('view-confirmation'); window.scrollTo(0, 0); return; }
@@ -2567,13 +2754,169 @@
             if (c) { h.classList.remove('hidden'); h.textContent = pw === c ? '✓ Passwords match' : '✗ Passwords do not match'; h.className = `mt-1 text-[11px] font-bold ${pw === c ? 'text-green-600' : 'text-red-600'}`; }
             else h.classList.add('hidden');
         }
+        let isEmailOtpVerified = false;
+        let verifiedEmailAddress = '';
+        let otpCooldownTimer = null;
+
+        function resetEmailOtpState(forceReset = false) {
+            const emailEl = document.getElementById('signup-email');
+            const currentEmail = emailEl ? emailEl.value.trim().toLowerCase() : '';
+            if (!forceReset && isEmailOtpVerified && currentEmail === verifiedEmailAddress) return;
+
+            isEmailOtpVerified = false;
+            verifiedEmailAddress = '';
+            clearInterval(otpCooldownTimer);
+            if (emailEl) emailEl.readOnly = false;
+            const sendBtn = document.getElementById('btn-send-otp');
+            if (sendBtn) {
+                sendBtn.classList.remove('hidden', 'opacity-60', 'cursor-not-allowed');
+                sendBtn.disabled = false;
+                sendBtn.textContent = 'Send OTP';
+            }
+            const badge = document.getElementById('email-verified-badge');
+            if (badge) badge.classList.add('hidden');
+            const verifyBox = document.getElementById('otp-verify-box');
+            if (verifyBox) verifyBox.classList.add('hidden');
+            const otpInp = document.getElementById('signup-otp');
+            if (otpInp) otpInp.value = '';
+            const helper = document.getElementById('otp-helper-msg');
+            if (helper) {
+                helper.textContent = 'We will send a 6-digit verification OTP to your email.';
+                helper.className = 'text-[11px] theme-text-muted mt-1.5';
+            }
+        }
+
+        function startOtpCooldown(seconds = 60) {
+            const btn = document.getElementById('btn-send-otp');
+            if (!btn) return;
+            clearInterval(otpCooldownTimer);
+            let remaining = seconds;
+            btn.disabled = true;
+            btn.classList.add('opacity-60', 'cursor-not-allowed');
+            btn.textContent = `Resend (${remaining}s)`;
+
+            otpCooldownTimer = setInterval(() => {
+                remaining--;
+                if (remaining <= 0) {
+                    clearInterval(otpCooldownTimer);
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-60', 'cursor-not-allowed');
+                    btn.textContent = 'Resend OTP';
+                } else {
+                    btn.textContent = `Resend (${remaining}s)`;
+                }
+            }, 1000);
+        }
+
+        async function handleSendEmailOtp() {
+            const emailInput = document.getElementById('signup-email');
+            const helper = document.getElementById('otp-helper-msg');
+            const btn = document.getElementById('btn-send-otp');
+            const email = emailInput.value.trim().toLowerCase();
+
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                helper.textContent = 'Please enter a valid email address first.';
+                helper.className = 'text-[11px] text-red-600 font-bold mt-1.5';
+                emailInput.focus();
+                return;
+            }
+
+            btn.disabled = true;
+            btn.classList.add('opacity-60');
+            btn.textContent = 'Sending...';
+            helper.textContent = 'Sending 6-digit OTP to your inbox...';
+            helper.className = 'text-[11px] theme-text-accent font-semibold mt-1.5';
+
+            try {
+                const res = await fetch(GOOGLE_SHEET_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    redirect: 'follow',
+                    body: JSON.stringify({ action: 'send_otp', email })
+                });
+                const result = await res.json();
+
+                if (result.ok) {
+                    document.getElementById('otp-verify-box').classList.remove('hidden');
+                    document.getElementById('signup-otp').focus();
+                    helper.textContent = 'OTP sent! Check Inbox (or Spam). Valid for 10 mins.';
+                    helper.className = 'text-[11px] text-green-600 font-bold mt-1.5';
+                    startOtpCooldown(60);
+                    showToast('6-digit OTP sent to your email!');
+                } else {
+                    throw new Error(result.message || 'Failed to send OTP.');
+                }
+            } catch (err) {
+                btn.disabled = false;
+                btn.classList.remove('opacity-60');
+                btn.textContent = 'Send OTP';
+                helper.textContent = err.message || 'Could not send OTP. Check Apps Script deployment.';
+                helper.className = 'text-[11px] text-red-600 font-bold mt-1.5';
+            }
+        }
+
+        async function handleVerifyEmailOtp() {
+            const email = document.getElementById('signup-email').value.trim().toLowerCase();
+            const otp = document.getElementById('signup-otp').value.trim();
+            const helper = document.getElementById('otp-helper-msg');
+            const btn = document.getElementById('btn-verify-otp');
+
+            if (!/^\d{6}$/.test(otp)) {
+                helper.textContent = 'Please enter the exact 6-digit OTP.';
+                helper.className = 'text-[11px] text-red-600 font-bold mt-1.5';
+                return;
+            }
+
+            btn.disabled = true;
+            btn.classList.add('opacity-60');
+            btn.textContent = 'Verifying...';
+
+            try {
+                const res = await fetch(GOOGLE_SHEET_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    redirect: 'follow',
+                    body: JSON.stringify({ action: 'verify_otp', email, otp })
+                });
+                const result = await res.json();
+
+                if (result.ok && result.verified) {
+                    isEmailOtpVerified = true;
+                    verifiedEmailAddress = email;
+                    clearInterval(otpCooldownTimer);
+
+                    document.getElementById('email-verified-badge').classList.remove('hidden');
+                    document.getElementById('otp-verify-box').classList.add('hidden');
+                    document.getElementById('signup-email').readOnly = true;
+                    document.getElementById('btn-send-otp').classList.add('hidden');
+
+                    helper.textContent = 'Email verified! You can now create your account.';
+                    helper.className = 'text-[11px] text-green-600 font-bold mt-1.5';
+                    showToast('Email verified successfully!');
+                } else {
+                    throw new Error(result.message || 'Invalid OTP.');
+                }
+            } catch (err) {
+                helper.textContent = err.message || 'Verification failed. Try again.';
+                helper.className = 'text-[11px] text-red-600 font-bold mt-1.5';
+            } finally {
+                btn.disabled = false;
+                btn.classList.remove('opacity-60');
+                btn.textContent = 'Verify OTP';
+            }
+        }
+
         async function handleSignup(e) {
             e.preventDefault();
             const mobile = document.getElementById('signup-mobile').value.replace(/\D/g, '');
+            const email = document.getElementById('signup-email').value.trim().toLowerCase();
             const pw = document.getElementById('signup-pw').value;
             const c = document.getElementById('signup-pw-confirm').value;
             const terms = document.getElementById('signup-terms').checked;
             if (!/^\d{10}$/.test(mobile)) return showAuthError('Please enter a valid 10-digit Mobile Number.');
+            if (!isEmailOtpVerified || email !== verifiedEmailAddress) {
+                return showAuthError('Please verify your Email Address with the 6-digit OTP first.');
+            }
             const r = evaluatePassword(pw);
             if (!r.len || !r.letter || !r.num || !r.special) return showAuthError('Password must be 8+ chars with 1 letter, 1 number & 1 special character.');
             if (pw !== c) return showAuthError('Passwords do not match.');
@@ -2593,11 +2936,13 @@
                 action: 'registration',
                 timestamp,
                 mobile,
+                email,
+                emailVerified: 'Yes',
                 termsAccepted: 'Yes',
                 status: 'Account Created'
             });
 
-            users[mobile] = { mobile, password: pw, submitted: false, admission: null, registeredAt: timestamp };
+            users[mobile] = { mobile, email, emailVerified: true, password: pw, submitted: false, admission: null, registeredAt: timestamp };
             saveUsers(users);
 
             if (btn) {
@@ -2606,7 +2951,9 @@
                 btn.textContent = 'Confirm & Create Account';
             }
 
-            document.getElementById('form-signup').reset(); updatePasswordChecklist();
+            document.getElementById('form-signup').reset();
+            resetEmailOtpState(true);
+            updatePasswordChecklist();
             switchAuthTab('signin', true);
             document.getElementById('signin-mobile').value = mobile;
             showAuthSuccess(synced ? 'Account created & synced! Please Sign In now to open My Profile.' : 'Account created! Please Sign In now to open My Profile.');
@@ -2617,8 +2964,10 @@
             const mobile = document.getElementById('signin-mobile').value.replace(/\D/g, '');
             const pw = document.getElementById('signin-pw').value;
             const users = getUsers();
-            if (!users[mobile] || users[mobile].password !== pw) return showAuthError('Invalid Mobile Number or Password.');
-            safeStorage.setItem(SESSION_KEY, mobile);
+            const matchedUser = users[mobile] || Object.values(users).find(u => u && String(u.mobile || '').replace(/\D/g, '') === mobile);
+            if (!matchedUser || String(matchedUser.password || '') !== pw) return showAuthError('Invalid Mobile Number or Password.');
+            const activeMob = String((matchedUser && matchedUser.mobile) || mobile).replace(/\D/g, '') || mobile;
+            safeStorage.setItem(SESSION_KEY, activeMob);
             document.getElementById('form-signin').reset();
             showToast('Signed in! Welcome to My Profile.');
             navigateTo('#profile');
@@ -2628,45 +2977,368 @@
             showToast('Logged out.'); navigateTo('#home');
         }
 
-        // Forgot Password
-        let fpMobile = '';
-        function openForgotPwModal() {
-            fpMobile = ''; document.getElementById('fp-error').classList.add('hidden');
-            document.getElementById('fp-step1-form').reset(); document.getElementById('fp-step2-form').reset();
-            document.getElementById('fp-step1-form').classList.remove('hidden'); document.getElementById('fp-step2-form').classList.add('hidden');
-            const m = document.getElementById('forgot-pw-modal'); m.classList.remove('hidden'); m.classList.add('flex');
+        // Forgot Password (Email OTP Verified)
+        const fpState = {
+            mobile: '',
+            email: '',
+            otpVerified: false
+        };
+
+        function setFpMsg(errText = '', infoText = '') {
+            const errEl = document.getElementById('fp-error');
+            const infoEl = document.getElementById('fp-info');
+            if (errText) { errEl.textContent = errText; errEl.classList.remove('hidden'); }
+            else errEl.classList.add('hidden');
+            if (infoText) { infoEl.textContent = infoText; infoEl.classList.remove('hidden'); }
+            else infoEl.classList.add('hidden');
         }
-        function closeForgotPwModal() { const m = document.getElementById('forgot-pw-modal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+
+        function openForgotPwModal() {
+            fpState.mobile = '';
+            fpState.email = '';
+            fpState.otpVerified = false;
+            setFpMsg('', '');
+            document.getElementById('fp-mobile').value = '';
+            document.getElementById('fp-email').value = '';
+            document.getElementById('fp-otp-input').value = '';
+            document.getElementById('fp-otp-box').classList.add('hidden');
+            document.getElementById('fp-step2-form').reset();
+            document.getElementById('fp-step1-box').classList.remove('hidden');
+            document.getElementById('fp-step2-form').classList.add('hidden');
+            const m = document.getElementById('forgot-pw-modal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+        }
+
+        function closeForgotPwModal() {
+            const m = document.getElementById('forgot-pw-modal');
+            m.classList.add('hidden'); m.classList.remove('flex');
+        }
+
+        function onFpAccountInput() {
+            fpState.otpVerified = false;
+            document.getElementById('fp-otp-box').classList.add('hidden');
+            document.getElementById('fp-step2-form').classList.add('hidden');
+            document.getElementById('fp-step1-box').classList.remove('hidden');
+            setFpMsg('', '');
+        }
+
         function updateForgotPwChecklist() {
             const pw = document.getElementById('fp-new-pw').value;
             const c = document.getElementById('fp-confirm-pw').value;
             const r = evaluatePassword(pw);
-            setChecklistRow('fp-rule-len', r.len); setChecklistRow('fp-rule-letter', r.letter); setChecklistRow('fp-rule-num', r.num); setChecklistRow('fp-rule-special', r.special, true);
+            setChecklistRow('fp-rule-len', r.len);
+            setChecklistRow('fp-rule-letter', r.letter);
+            setChecklistRow('fp-rule-num', r.num);
+            setChecklistRow('fp-rule-special', r.special, true);
             const h = document.getElementById('fp-match-hint');
-            if (c) { h.classList.remove('hidden'); h.textContent = pw === c ? '✓ Match' : '✗ No match'; h.className = `mt-1 text-[11px] font-bold ${pw === c ? 'text-green-600' : 'text-red-600'}`; }
-            else h.classList.add('hidden');
+            if (c) {
+                h.classList.remove('hidden');
+                h.textContent = pw === c ? '✓ Match' : '✗ No match';
+                h.className = `mt-1 text-[11px] font-bold ${pw === c ? 'text-green-600' : 'text-red-600'}`;
+            } else {
+                h.classList.add('hidden');
+            }
         }
-        function handleForgotPwVerify(e) {
-            e.preventDefault();
-            const err = document.getElementById('fp-error'); err.classList.add('hidden');
+
+        async function handleSendFpOtp() {
+            setFpMsg('', '');
             const m = document.getElementById('fp-mobile').value.replace(/\D/g, '');
-            if (!getUsers()[m]) { err.textContent = 'No account found with this mobile number.'; err.classList.remove('hidden'); return; }
-            fpMobile = m; document.getElementById('fp-verified-mobile').textContent = m;
-            document.getElementById('fp-step1-form').classList.add('hidden'); document.getElementById('fp-step2-form').classList.remove('hidden');
+            const em = document.getElementById('fp-email').value.trim().toLowerCase();
+            const users = getUsers();
+
+            if (!/^\d{10}$/.test(m) || !users[m]) {
+                return setFpMsg('No account found with this 10-digit mobile number.');
+            }
+            const registeredEmail = String((users[m].admission && users[m].admission.email) || users[m].email || '').trim().toLowerCase();
+            if (!em || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) {
+                return setFpMsg('Please enter your registered email address.');
+            }
+            if (registeredEmail && em !== registeredEmail) {
+                return setFpMsg('Entered email does not match the registered email for this mobile number.');
+            }
+
+            const btn = document.getElementById('btn-fp-send-otp');
+            btn.disabled = true;
+            btn.classList.add('opacity-60');
+            btn.textContent = 'Sending...';
+
+            try {
+                const res = await fetch(GOOGLE_SHEET_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    redirect: 'follow',
+                    body: JSON.stringify({ action: 'send_otp', email: em })
+                });
+                const result = await res.json();
+                if (result.ok) {
+                    fpState.mobile = m;
+                    fpState.email = em;
+                    document.getElementById('fp-otp-box').classList.remove('hidden');
+                    document.getElementById('fp-otp-input').focus();
+                    setFpMsg('', `6-digit OTP sent to ${em}. Verify OTP to reset password.`);
+                    showToast('Password reset OTP sent to your email!');
+                } else {
+                    throw new Error(result.message || 'Failed to send OTP.');
+                }
+            } catch (err) {
+                setFpMsg(err.message || 'Could not send OTP. Check Apps Script connection.');
+            } finally {
+                btn.disabled = false;
+                btn.classList.remove('opacity-60');
+                btn.textContent = 'Send OTP';
+            }
         }
+
+        async function handleVerifyFpOtp() {
+            setFpMsg('', '');
+            const otp = document.getElementById('fp-otp-input').value.trim();
+            if (!/^\d{6}$/.test(otp)) {
+                return setFpMsg('Please enter the exact 6-digit OTP.');
+            }
+            const btn = document.getElementById('btn-fp-verify-otp');
+            btn.disabled = true;
+            btn.classList.add('opacity-60');
+            btn.textContent = 'Verifying...';
+
+            try {
+                const res = await fetch(GOOGLE_SHEET_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    redirect: 'follow',
+                    body: JSON.stringify({ action: 'verify_otp', email: fpState.email, otp })
+                });
+                const result = await res.json();
+                if (result.ok && result.verified) {
+                    fpState.otpVerified = true;
+                    document.getElementById('fp-verified-email').textContent = fpState.email;
+                    document.getElementById('fp-step1-box').classList.add('hidden');
+                    document.getElementById('fp-step2-form').classList.remove('hidden');
+                    showToast('Email OTP verified! Set your new password now.');
+                } else {
+                    throw new Error(result.message || 'Invalid OTP.');
+                }
+            } catch (err) {
+                setFpMsg(err.message || 'OTP verification failed.');
+            } finally {
+                btn.disabled = false;
+                btn.classList.remove('opacity-60');
+                btn.textContent = 'Verify OTP';
+            }
+        }
+
         function handleForgotPwReset(e) {
             e.preventDefault();
-            const err = document.getElementById('fp-error'); err.classList.add('hidden');
+            setFpMsg('', '');
+            if (!fpState.otpVerified || !fpState.mobile) {
+                return setFpMsg('Please verify your Email OTP first.');
+            }
             const pw = document.getElementById('fp-new-pw').value;
             const c = document.getElementById('fp-confirm-pw').value;
             const r = evaluatePassword(pw);
-            if (!r.len || !r.letter || !r.num || !r.special || pw !== c) { err.textContent = 'Password must meet all rules and match.'; err.classList.remove('hidden'); return; }
-            const users = getUsers(); users[fpMobile].password = pw; saveUsers(users);
-            closeForgotPwModal(); switchAuthTab('signin', true); document.getElementById('signin-mobile').value = fpMobile;
-            showAuthSuccess('Password updated! Please Sign In.');
+            if (!r.len || !r.letter || !r.num || !r.special || pw !== c) {
+                return setFpMsg('Password must meet all rules and match.');
+            }
+            const users = getUsers();
+            if (!users[fpState.mobile]) {
+                return setFpMsg('Account not found.');
+            }
+            users[fpState.mobile].password = pw;
+            if (!users[fpState.mobile].email) users[fpState.mobile].email = fpState.email;
+            saveUsers(users);
+            const verifiedMob = fpState.mobile;
+            closeForgotPwModal();
+            switchAuthTab('signin', true);
+            document.getElementById('signin-mobile').value = verifiedMob;
+            showAuthSuccess('Password updated after Email OTP verification! Please Sign In.');
         }
 
-        // Profile Edit Mobile / Email
+        // OTP-Protected Mobile & Email Change inside My Profile
+        const contactOtpState = {
+            mode: 'none', // 'mobile_change' | 'email_change'
+            oldEmailOtpDone: false,
+            newEmailOtpDone: false,
+            currentStage: 'none', // 'old_email' | 'new_email'
+            targetEmail: '',
+            pendingMobile: '',
+            pendingEmail: ''
+        };
+
+        function setContactMsg(errText = '', infoText = '') {
+            const errEl = document.getElementById('edit-contact-error');
+            const infoEl = document.getElementById('edit-contact-info');
+            if (errText) { errEl.textContent = errText; errEl.classList.remove('hidden'); }
+            else errEl.classList.add('hidden');
+            if (infoText) { infoEl.textContent = infoText; infoEl.classList.remove('hidden'); }
+            else infoEl.classList.add('hidden');
+        }
+
+        function resetContactOtpFlow() {
+            contactOtpState.mode = 'none';
+            contactOtpState.oldEmailOtpDone = false;
+            contactOtpState.newEmailOtpDone = false;
+            contactOtpState.currentStage = 'none';
+            contactOtpState.targetEmail = '';
+            contactOtpState.pendingMobile = '';
+            contactOtpState.pendingEmail = '';
+            const sec = document.getElementById('contact-otp-section');
+            if (sec) sec.classList.add('hidden');
+            const otpInp = document.getElementById('contact-otp-input');
+            if (otpInp) otpInp.value = '';
+            const stEl = document.getElementById('contact-otp-status');
+            if (stEl) stEl.textContent = '';
+        }
+
+        function onContactFieldChange() {
+            const u = getCurrentUser();
+            if (!u) return;
+            const curMob = String(u.mobile || '').trim();
+            const curEmail = String((u.admission && u.admission.email) || u.email || '').trim().toLowerCase();
+            const newMob = document.getElementById('edit-contact-mobile').value.replace(/\D/g, '');
+            const newEmail = document.getElementById('edit-contact-email').value.trim().toLowerCase();
+
+            const mobChanged = newMob !== curMob;
+            const emailChanged = newEmail !== curEmail;
+
+            if (!mobChanged && !emailChanged) {
+                resetContactOtpFlow();
+                setContactMsg('', '');
+                return;
+            }
+
+            if (newMob !== contactOtpState.pendingMobile || newEmail !== contactOtpState.pendingEmail) {
+                contactOtpState.oldEmailOtpDone = false;
+                contactOtpState.newEmailOtpDone = false;
+                contactOtpState.pendingMobile = newMob;
+                contactOtpState.pendingEmail = newEmail;
+            }
+
+            const sec = document.getElementById('contact-otp-section');
+            const stepLabel = document.getElementById('contact-otp-step-label');
+            const badge = document.getElementById('contact-otp-target-badge');
+            const statusEl = document.getElementById('contact-otp-status');
+
+            if (emailChanged) {
+                contactOtpState.mode = 'email_change';
+                if (!contactOtpState.oldEmailOtpDone) {
+                    contactOtpState.currentStage = 'old_email';
+                    contactOtpState.targetEmail = curEmail;
+                    sec.classList.remove('hidden');
+                    stepLabel.textContent = 'Step 1 of 2: Verify OTP on Existing Email';
+                    badge.textContent = curEmail || 'No Registered Email';
+                    statusEl.textContent = curEmail
+                        ? `First send & verify OTP sent to your existing email (${curEmail}).`
+                        : 'No existing email found on account. Enter a valid registered email or sign up with email OTP.';
+                } else if (!contactOtpState.newEmailOtpDone) {
+                    contactOtpState.currentStage = 'new_email';
+                    contactOtpState.targetEmail = newEmail;
+                    sec.classList.remove('hidden');
+                    stepLabel.textContent = 'Step 2 of 2: Verify OTP on New Email';
+                    badge.textContent = newEmail;
+                    statusEl.textContent = `Existing email verified! Now send & verify OTP on your new email (${newEmail}).`;
+                } else {
+                    sec.classList.add('hidden');
+                    setContactMsg('', 'Both existing and new email OTPs verified! Click Save Contact Details.');
+                }
+            } else if (mobChanged) {
+                contactOtpState.mode = 'mobile_change';
+                if (!contactOtpState.oldEmailOtpDone) {
+                    contactOtpState.currentStage = 'old_email';
+                    contactOtpState.targetEmail = curEmail;
+                    sec.classList.remove('hidden');
+                    stepLabel.textContent = 'Verify OTP on Registered Email to Change Mobile';
+                    badge.textContent = curEmail || 'No Registered Email';
+                    statusEl.textContent = curEmail
+                        ? `Send & verify the 6-digit OTP sent to your registered email (${curEmail}).`
+                        : 'Registered email not found on account.';
+                } else {
+                    sec.classList.add('hidden');
+                    setContactMsg('', 'Registered email OTP verified! Click Save Contact Details.');
+                }
+            }
+        }
+
+        async function handleSendContactOtp() {
+            const targetEmail = contactOtpState.targetEmail;
+            if (!targetEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
+                return setContactMsg('Valid registered/target email is required to send OTP.');
+            }
+            const btn = document.getElementById('btn-send-contact-otp');
+            const stEl = document.getElementById('contact-otp-status');
+            btn.disabled = true;
+            btn.classList.add('opacity-60');
+            btn.textContent = 'Sending...';
+            stEl.textContent = `Sending 6-digit OTP to ${targetEmail}...`;
+            setContactMsg('', '');
+
+            try {
+                const res = await fetch(GOOGLE_SHEET_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    redirect: 'follow',
+                    body: JSON.stringify({ action: 'send_otp', email: targetEmail })
+                });
+                const result = await res.json();
+                if (result.ok) {
+                    stEl.textContent = `OTP sent to ${targetEmail}. Enter the 6-digit code and click Verify OTP.`;
+                    stEl.className = 'text-[11px] text-green-600 font-bold';
+                    showToast(`OTP sent to ${targetEmail}`);
+                } else {
+                    throw new Error(result.message || 'Failed to send OTP.');
+                }
+            } catch (err) {
+                stEl.textContent = err.message || 'Could not send OTP.';
+                stEl.className = 'text-[11px] text-red-600 font-bold';
+            } finally {
+                btn.disabled = false;
+                btn.classList.remove('opacity-60');
+                btn.textContent = 'Send OTP';
+            }
+        }
+
+        async function handleVerifyContactOtp() {
+            const targetEmail = contactOtpState.targetEmail;
+            const otp = document.getElementById('contact-otp-input').value.trim();
+            const stEl = document.getElementById('contact-otp-status');
+            if (!/^\d{6}$/.test(otp)) {
+                return setContactMsg('Please enter the exact 6-digit OTP.');
+            }
+            const btn = document.getElementById('btn-verify-contact-otp');
+            btn.disabled = true;
+            btn.classList.add('opacity-60');
+            btn.textContent = 'Verifying...';
+            setContactMsg('', '');
+
+            try {
+                const res = await fetch(GOOGLE_SHEET_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    redirect: 'follow',
+                    body: JSON.stringify({ action: 'verify_otp', email: targetEmail, otp })
+                });
+                const result = await res.json();
+                if (result.ok && result.verified) {
+                    document.getElementById('contact-otp-input').value = '';
+                    if (contactOtpState.currentStage === 'old_email') {
+                        contactOtpState.oldEmailOtpDone = true;
+                        showToast('Existing email OTP verified!');
+                    } else if (contactOtpState.currentStage === 'new_email') {
+                        contactOtpState.newEmailOtpDone = true;
+                        showToast('New email OTP verified!');
+                    }
+                    onContactFieldChange();
+                } else {
+                    throw new Error(result.message || 'Invalid OTP.');
+                }
+            } catch (err) {
+                stEl.textContent = err.message || 'OTP verification failed.';
+                stEl.className = 'text-[11px] text-red-600 font-bold';
+            } finally {
+                btn.disabled = false;
+                btn.classList.remove('opacity-60');
+                btn.textContent = 'Verify OTP';
+            }
+        }
+
         function toggleEditContactBox(force) {
             const box = document.getElementById('profile-edit-contact-box');
             const open = typeof force === 'boolean' ? force : box.classList.contains('hidden');
@@ -2674,22 +3346,233 @@
                 const u = getCurrentUser(); if (!u) return;
                 document.getElementById('edit-contact-mobile').value = u.mobile || '';
                 document.getElementById('edit-contact-email').value = (u.admission && u.admission.email) || u.email || '';
+                setContactMsg('', '');
+                resetContactOtpFlow();
                 box.classList.remove('hidden');
-            } else box.classList.add('hidden');
+            } else {
+                resetContactOtpFlow();
+                box.classList.add('hidden');
+            }
         }
-        function handleUpdateContact(e) {
+
+        async function handleUpdateContact(e) {
             e.preventDefault();
-            const err = document.getElementById('edit-contact-error'); err.classList.add('hidden');
-            const oldM = safeStorage.getItem(SESSION_KEY); const users = getUsers();
+            setContactMsg('', '');
+            const oldM = safeStorage.getItem(SESSION_KEY);
+            const users = getUsers();
+            const rec = users[oldM];
+            if (!rec) return;
+
+            const curMob = String(rec.mobile || '').trim();
+            const curEmail = String((rec.admission && rec.admission.email) || rec.email || '').trim().toLowerCase();
             const newM = document.getElementById('edit-contact-mobile').value.replace(/\D/g, '');
-            const newE = document.getElementById('edit-contact-email').value.trim();
-            if (!/^\d{10}$/.test(newM)) { err.textContent = 'Enter a valid 10-digit Mobile Number.'; err.classList.remove('hidden'); return; }
-            if (newM !== oldM && users[newM]) { err.textContent = 'Mobile already registered.'; err.classList.remove('hidden'); return; }
-            const rec = users[oldM]; rec.mobile = newM; if (newE) rec.email = newE;
-            if (rec.admission) { rec.admission.mobile = newM; if (newE) rec.admission.email = newE; }
-            if (newM !== oldM) { users[newM] = rec; delete users[oldM]; safeStorage.setItem(SESSION_KEY, newM); }
-            saveUsers(users); syncDrawerAuth(); populateProfile(rec); toggleEditContactBox(false);
-            showToast('Mobile & Email updated!');
+            const newE = document.getElementById('edit-contact-email').value.trim().toLowerCase();
+
+            if (!/^\d{10}$/.test(newM)) {
+                return setContactMsg('Enter a valid 10-digit Mobile Number.');
+            }
+            if (!newE || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newE)) {
+                return setContactMsg('Enter a valid Email Address.');
+            }
+            if (newM !== curMob && users[newM]) {
+                return setContactMsg('Mobile number already registered on another account.');
+            }
+
+            const mobChanged = newM !== curMob;
+            const emailChanged = newE !== curEmail;
+
+            if (emailChanged) {
+                if (!curEmail) {
+                    return setContactMsg('Existing email not found on account. Cannot verify previous email OTP.');
+                }
+                if (!contactOtpState.oldEmailOtpDone) {
+                    onContactFieldChange();
+                    return setContactMsg('First verify OTP sent to your existing email (' + curEmail + ').');
+                }
+                if (!contactOtpState.newEmailOtpDone) {
+                    onContactFieldChange();
+                    return setContactMsg('Now verify OTP sent to your new email (' + newE + ').');
+                }
+            } else if (mobChanged) {
+                if (!curEmail) {
+                    return setContactMsg('Registered email not found on account to send OTP.');
+                }
+                if (!contactOtpState.oldEmailOtpDone) {
+                    onContactFieldChange();
+                    return setContactMsg('Verify OTP sent to your registered email (' + curEmail + ') before changing mobile number.');
+                }
+            }
+
+            rec.mobile = newM;
+            rec.email = newE;
+            rec.emailVerified = true;
+            if (rec.admission) {
+                rec.admission.mobile = newM;
+                rec.admission.email = newE;
+            }
+            if (newM !== curMob) {
+                users[newM] = rec;
+                delete users[curMob];
+                safeStorage.setItem(SESSION_KEY, newM);
+            }
+            saveUsers(users);
+            syncDrawerAuth();
+            populateProfile(rec);
+            toggleEditContactBox(false);
+            showToast('Contact details updated after OTP verification!');
+        }
+
+        // OTP + Password Verified Student Account Deletion
+        const deleteAccState = {
+            otpVerified: false,
+            targetEmail: ''
+        };
+
+        function setDeleteAccMsg(errText = '', infoText = '') {
+            const errEl = document.getElementById('delete-acc-error');
+            const infoEl = document.getElementById('delete-acc-info');
+            if (errText) { errEl.textContent = errText; errEl.classList.remove('hidden'); }
+            else errEl.classList.add('hidden');
+            if (infoText) { infoEl.textContent = infoText; infoEl.classList.remove('hidden'); }
+            else infoEl.classList.add('hidden');
+        }
+
+        function toggleDeleteAccountBox(force) {
+            const box = document.getElementById('profile-delete-account-box');
+            const open = typeof force === 'boolean' ? force : box.classList.contains('hidden');
+            if (open) {
+                toggleEditContactBox(false);
+                deleteAccState.otpVerified = false;
+                deleteAccState.targetEmail = '';
+                document.getElementById('del-otp-input').value = '';
+                document.getElementById('del-acc-password').value = '';
+                const badge = document.getElementById('del-otp-badge');
+                badge.textContent = 'Not Verified';
+                badge.className = 'text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-red-600/10 text-red-600';
+                setDeleteAccMsg('', '');
+                box.classList.remove('hidden');
+            } else {
+                box.classList.add('hidden');
+            }
+        }
+
+        async function handleSendDeleteOtp() {
+            setDeleteAccMsg('', '');
+            const u = getCurrentUser();
+            if (!u) return;
+            const email = String((u.admission && u.admission.email) || u.email || '').trim().toLowerCase();
+            if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                return setDeleteAccMsg('Registered email not found on your account.');
+            }
+            const btn = document.getElementById('btn-send-del-otp');
+            btn.disabled = true;
+            btn.classList.add('opacity-60');
+            btn.textContent = 'Sending...';
+
+            try {
+                const res = await fetch(GOOGLE_SHEET_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    redirect: 'follow',
+                    body: JSON.stringify({ action: 'send_otp', email })
+                });
+                const result = await res.json();
+                if (result.ok) {
+                    deleteAccState.targetEmail = email;
+                    setDeleteAccMsg('', `6-digit OTP sent to ${email}. Enter it below to verify.`);
+                    showToast('Account deletion OTP sent to your email!');
+                } else {
+                    throw new Error(result.message || 'Failed to send OTP.');
+                }
+            } catch (err) {
+                setDeleteAccMsg(err.message || 'Could not send OTP.');
+            } finally {
+                btn.disabled = false;
+                btn.classList.remove('opacity-60');
+                btn.textContent = 'Send OTP to Email';
+            }
+        }
+
+        async function handleVerifyDeleteOtp() {
+            setDeleteAccMsg('', '');
+            const otp = document.getElementById('del-otp-input').value.trim();
+            if (!deleteAccState.targetEmail) {
+                return setDeleteAccMsg('Click "Send OTP to Email" first.');
+            }
+            if (!/^\d{6}$/.test(otp)) {
+                return setDeleteAccMsg('Please enter the exact 6-digit OTP.');
+            }
+            const btn = document.getElementById('btn-verify-del-otp');
+            btn.disabled = true;
+            btn.classList.add('opacity-60');
+            btn.textContent = 'Verifying...';
+
+            try {
+                const res = await fetch(GOOGLE_SHEET_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    redirect: 'follow',
+                    body: JSON.stringify({ action: 'verify_otp', email: deleteAccState.targetEmail, otp })
+                });
+                const result = await res.json();
+                if (result.ok && result.verified) {
+                    deleteAccState.otpVerified = true;
+                    const badge = document.getElementById('del-otp-badge');
+                    badge.textContent = 'OTP Verified ✓';
+                    badge.className = 'text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-green-600/15 text-green-600';
+                    setDeleteAccMsg('', 'Email OTP verified! Now enter your password and click Confirm Delete Account.');
+                    showToast('Email OTP verified!');
+                } else {
+                    throw new Error(result.message || 'Invalid OTP.');
+                }
+            } catch (err) {
+                setDeleteAccMsg(err.message || 'OTP verification failed.');
+            } finally {
+                btn.disabled = false;
+                btn.classList.remove('opacity-60');
+                btn.textContent = 'Verify OTP';
+            }
+        }
+
+        async function handleDeleteAccount(e) {
+            e.preventDefault();
+            setDeleteAccMsg('', '');
+            const mobile = safeStorage.getItem(SESSION_KEY);
+            const users = getUsers();
+            const rec = mobile ? users[mobile] : null;
+            if (!rec) return;
+
+            if (!deleteAccState.otpVerified) {
+                return setDeleteAccMsg('Please verify the OTP sent to your registered email first.');
+            }
+            const enteredPw = document.getElementById('del-acc-password').value;
+            if (!enteredPw || enteredPw !== rec.password) {
+                return setDeleteAccMsg('Incorrect password. Please enter your account password.');
+            }
+
+            const btn = document.getElementById('btn-confirm-delete-acc');
+            btn.disabled = true;
+            btn.classList.add('opacity-70', 'cursor-not-allowed');
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Deleting...';
+
+            const email = String((rec.admission && rec.admission.email) || rec.email || '').trim().toLowerCase();
+            const studentId = (rec.admission && rec.admission.studentId) || '';
+
+            await sendToGoogleSheet({
+                action: 'delete_account',
+                mobile,
+                email,
+                studentId,
+                timestamp: new Date().toISOString()
+            });
+
+            delete users[mobile];
+            saveUsers(users);
+            safeStorage.removeItem(SESSION_KEY);
+            pendingDraft = null;
+            syncDrawerAuth();
+            showToast('Your student account has been permanently deleted.');
+            navigateTo('#home');
         }
 
         /* ==============================================================
@@ -2831,7 +3714,10 @@
         function populateAdmissionView(user) {
             document.getElementById('admission-locked-banner').classList.toggle('hidden', !user.submitted);
             document.getElementById('admission-form-wrapper').classList.toggle('hidden', user.submitted);
-            if (!user.submitted) document.getElementById('adm-mobile').value = user.mobile || '';
+            if (!user.submitted) {
+                document.getElementById('adm-mobile').value = user.mobile || '';
+                if (user.email) document.getElementById('adm-email').value = user.email;
+            }
         }
 
         function validateAndReadDocument(inputEl, assetKey, prefix) {
@@ -2903,10 +3789,24 @@
             const address = document.getElementById('adm-address').value.trim();
             const msClass = document.getElementById('doc-marksheet-class').value;
             const needs10 = ['Class 12', 'UG', 'PG'].includes(msClass);
-            const utr = document.getElementById('adm-utr').value.trim().toUpperCase();
 
             if (!name || !course || !dob || !/^\d{10}$/.test(whatsapp) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !address) {
                 err.textContent = 'Please fill all required personal details accurately.'; err.classList.remove('hidden'); return;
+            }
+            const dobDate = new Date(dob + 'T00:00:00');
+            const nowDate = new Date();
+            const todayMidnight = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate());
+            if (isNaN(dobDate.getTime()) || dobDate > todayMidnight) {
+                err.textContent = 'Please enter a valid Date of Birth (cannot be in the future).'; err.classList.remove('hidden'); return;
+            }
+            let ageYears = todayMidnight.getFullYear() - dobDate.getFullYear();
+            const mDiff = todayMidnight.getMonth() - dobDate.getMonth();
+            if (mDiff < 0 || (mDiff === 0 && todayMidnight.getDate() < dobDate.getDate())) {
+                ageYears--;
+            }
+            if (ageYears < 5) {
+                err.textContent = 'Minimum age requirement is 5 years. Admission registration is not allowed below 5 years of age.';
+                err.classList.remove('hidden'); return;
             }
             if (!uploadedAssets.photo || !uploadedAssets.signature) {
                 err.textContent = 'Please upload and crop both Passport Photo and Signature.'; err.classList.remove('hidden'); return;
@@ -2914,19 +3814,10 @@
             if (!msClass || !uploadedAssets.idProof || !uploadedAssets.birthProof || (msClass !== 'NA' && !uploadedAssets.marksheet) || (needs10 && !uploadedAssets.marksheet10)) {
                 err.textContent = 'Please upload all required verification documents (PDF/JPG, 50–400 KB).'; err.classList.remove('hidden'); return;
             }
-            if (!utr || utr.length < 6) {
-                err.textContent = 'Please pay ₹500 to dipyamandas@pnb and enter a valid UPI Transaction ID / UTR Number.'; err.classList.remove('hidden'); return;
-            }
 
             pendingDraft = {
                 name, course, dob, mobile: user.mobile, whatsapp, email, father, mother, guardian, address,
                 photo: uploadedAssets.photo, signature: uploadedAssets.signature,
-                payment: {
-                    amount: 500,
-                    upiId: 'dipyamandas@pnb',
-                    utr,
-                    screenshot: uploadedAssets.paymentScreenshot
-                },
                 documents: {
                     idProof: { docType: document.getElementById('doc-id-type').value, ...uploadedAssets.idProof },
                     marksheetClass: msClass,
@@ -2966,16 +3857,41 @@
                     ${doc.isPdf && doc.blobUrl ? `<a href="${doc.blobUrl}" target="_blank" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-red-600 text-white shrink-0">PDF</a>` : ''}
                 </div>
             `).join('');
+        }
 
-            document.getElementById('prev-utr').textContent = (d.payment && d.payment.utr) || 'N/A';
-            const shotWrap = document.getElementById('prev-pay-shot-wrap');
-            const shotLink = document.getElementById('prev-pay-shot-link');
-            if (d.payment && d.payment.screenshot && d.payment.screenshot.blobUrl) {
-                shotLink.href = d.payment.screenshot.blobUrl;
-                shotWrap.classList.remove('hidden');
-            } else {
-                shotWrap.classList.add('hidden');
+        async function uploadSingleFileToDrive(studentId, studentName, fieldKey, fileName, dataUrl) {
+            if (!dataUrl || !dataUrl.startsWith('data:')) return '';
+            const payloadStr = JSON.stringify({
+                action: 'upload_file',
+                studentId,
+                studentName,
+                fieldKey,
+                fileName,
+                dataUrl
+            });
+            try {
+                const res = await fetch(GOOGLE_SHEET_URL, {
+                    method: 'POST',
+                    mode: 'cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    redirect: 'follow',
+                    body: payloadStr
+                });
+                const rawTxt = await res.text();
+                const json = JSON.parse(rawTxt);
+                if (json && json.ok && json.fileUrl) return json.fileUrl;
+            } catch (err) {
+                // Fallback if browser blocks reading redirected response body: still deliver file so Apps Script saves it in Drive
+                try {
+                    await fetch(GOOGLE_SHEET_URL, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: payloadStr
+                    });
+                } catch (_) {}
             }
+            return '';
         }
 
         async function confirmFinalAdmissionSubmit() {
@@ -2984,46 +3900,95 @@
             if (!mobile || !users[mobile] || !pendingDraft) return;
 
             const btn = document.getElementById('btn-final-submit');
-            if (btn) {
-                btn.disabled = true;
-                btn.classList.add('opacity-75', 'cursor-not-allowed');
-                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> Submitting application to Suratirtha Khejuri...';
-            }
+            const setProgress = (msg) => {
+                if (btn) {
+                    btn.disabled = true;
+                    btn.classList.add('opacity-75', 'cursor-not-allowed');
+                    btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-2"></i> ${msg}`;
+                }
+            };
 
             const studentId = `SK-2026-${Math.floor(1000 + Math.random() * 9000)}`;
             const date = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
             const timestamp = new Date().toISOString();
 
+            // 1. Upload each file individually so large PDFs/images never exceed POST limits & return exact Drive URLs
+            setProgress('Uploading Photo & Signature (1/3)...');
+            const [photoUrl, signatureUrl] = await Promise.all([
+                uploadSingleFileToDrive(studentId, pendingDraft.name, 'photo', `${studentId}_Photo.jpg`, pendingDraft.photo),
+                uploadSingleFileToDrive(studentId, pendingDraft.name, 'signature', `${studentId}_Signature.jpg`, pendingDraft.signature)
+            ]);
+
+            setProgress('Uploading Identity & Birth Proofs (2/3)...');
+            const [idProofUrl, birthProofUrl] = await Promise.all([
+                pendingDraft.documents.idProof
+                    ? uploadSingleFileToDrive(studentId, pendingDraft.name, 'idProof', `${studentId}_ID_${pendingDraft.documents.idProof.name}`, pendingDraft.documents.idProof.dataUrl)
+                    : Promise.resolve(''),
+                pendingDraft.documents.birthProof
+                    ? uploadSingleFileToDrive(studentId, pendingDraft.name, 'birthProof', `${studentId}_Birth_${pendingDraft.documents.birthProof.name}`, pendingDraft.documents.birthProof.dataUrl)
+                    : Promise.resolve('')
+            ]);
+
+            setProgress('Uploading Marksheets & Saving Sheet (3/3)...');
+            const [marksheetUrl, marksheet10Url] = await Promise.all([
+                pendingDraft.documents.marksheet
+                    ? uploadSingleFileToDrive(studentId, pendingDraft.name, 'marksheet', `${studentId}_Marksheet_${pendingDraft.documents.marksheet.name}`, pendingDraft.documents.marksheet.dataUrl)
+                    : Promise.resolve(''),
+                pendingDraft.documents.marksheet10
+                    ? uploadSingleFileToDrive(studentId, pendingDraft.name, 'marksheet10', `${studentId}_10thMarksheet_${pendingDraft.documents.marksheet10.name}`, pendingDraft.documents.marksheet10.dataUrl)
+                    : Promise.resolve('')
+            ]);
+
             const payload = {
                 action: 'admission',
                 timestamp,
                 studentId,
+                name: pendingDraft.name,
+                studentName: pendingDraft.name,
                 fullName: pendingDraft.name,
+                fatherName: pendingDraft.father,
+                motherName: pendingDraft.mother,
                 guardianName: pendingDraft.guardian,
                 dob: pendingDraft.dob,
                 mobile: pendingDraft.mobile,
+                whatsapp: pendingDraft.whatsapp,
+                whatsappNumber: pendingDraft.whatsapp,
                 email: pendingDraft.email,
+                course: pendingDraft.course,
                 department: pendingDraft.course,
+                courseName: pendingDraft.course,
                 address: pendingDraft.address,
+                photoLink: photoUrl,
+                signatureLink: signatureUrl,
                 lastExamClass: pendingDraft.documents.marksheetClass,
                 idProofType: pendingDraft.documents.idProof ? pendingDraft.documents.idProof.docType : '',
-                idProofFile: pendingDraft.documents.idProof ? pendingDraft.documents.idProof.name : '',
-                marksheetFile: pendingDraft.documents.marksheet ? pendingDraft.documents.marksheet.name : '',
-                marksheet10thFile: pendingDraft.documents.marksheet10 ? pendingDraft.documents.marksheet10.name : '',
+                idProofLink: idProofUrl,
+                marksheetLink: marksheetUrl,
+                marksheet10thLink: marksheet10Url,
                 birthProofType: pendingDraft.documents.birthProof ? pendingDraft.documents.birthProof.docType : '',
-                birthProofFile: pendingDraft.documents.birthProof ? pendingDraft.documents.birthProof.name : '',
-                feeAmount: '500',
-                upiId: 'dipyamandas@pnb',
-                utrNumber: pendingDraft.payment ? pendingDraft.payment.utr : '',
-                paymentScreenshotFile: (pendingDraft.payment && pendingDraft.payment.screenshot) ? pendingDraft.payment.screenshot.name : '',
-                status: 'Submitted'
+                birthProofLink: birthProofUrl,
+                status: 'Pending'
             };
 
             const synced = await sendToGoogleSheet(payload);
 
             users[mobile].email = pendingDraft.email;
             users[mobile].submitted = true;
-            users[mobile].admission = { studentId, date, syncedWithSheet: synced, ...pendingDraft };
+            users[mobile].admission = {
+                studentId,
+                date,
+                approvalStatus: 'Pending',
+                syncedWithSheet: synced,
+                driveLinks: {
+                    photo: photoUrl,
+                    signature: signatureUrl,
+                    idProof: idProofUrl,
+                    marksheet: marksheetUrl,
+                    marksheet10: marksheet10Url,
+                    birthProof: birthProofUrl
+                },
+                ...pendingDraft
+            };
             saveUsers(users);
             pendingDraft = null;
 
@@ -3033,73 +3998,255 @@
                 btn.textContent = 'Confirm & Submit Application ✓';
             }
 
-            showToast(synced ? 'Admission submitted & synced with Official Records!' : 'Admission saved locally!');
+            showToast(synced ? 'Admission & Drive file links saved to Sheet!' : 'Admission saved locally!');
             navigateTo('#confirmation');
+        }
+
+        function renderApprovalNotificationBanner(user) {
+            const wrap = document.getElementById('profile-after-admission');
+            if (!wrap || !user || !user.submitted || !user.admission) return;
+
+            let notifBox = document.getElementById('profile-approval-notif-box');
+            if (!notifBox) {
+                notifBox = document.createElement('div');
+                notifBox.id = 'profile-approval-notif-box';
+                wrap.insertBefore(notifBox, wrap.firstChild);
+            }
+
+            const st = String(user.admission.approvalStatus || 'Pending').trim().toLowerCase();
+            if (st === 'approved') {
+                notifBox.className = 'rounded-2xl p-4 text-xs sm:text-sm flex items-start gap-3 bg-green-600/15 border-2 border-green-600/50';
+                notifBox.innerHTML = `
+                    <i class="fa-solid fa-circle-check text-green-600 text-lg mt-0.5 shrink-0"></i>
+                    <div>
+                        <p class="font-extrabold text-green-700">Admin Approval Notification: Your Admission is Approved!</p>
+                        <p class="theme-text-muted text-xs mt-0.5">Student ID <strong>${user.admission.studentId}</strong> is now verified. Your Official Student ID Card is unlocked below—click <strong>Download / Print Student ID Card</strong> anytime.</p>
+                    </div>
+                `;
+            } else if (st === 'rejected') {
+                notifBox.className = 'rounded-2xl p-4 text-xs sm:text-sm flex items-start gap-3 bg-red-600/15 border-2 border-red-600/50';
+                notifBox.innerHTML = `
+                    <i class="fa-solid fa-circle-xmark text-red-600 text-lg mt-0.5 shrink-0"></i>
+                    <div>
+                        <p class="font-extrabold text-red-700">Admin Status Notification: Admission Marked Rejected</p>
+                        <p class="theme-text-muted text-xs mt-0.5">Please contact Customer Care (<strong>suratirthakhejuri@gmail.com</strong> / <strong>animativedipyaman@gmail.com</strong>) if you need clarification.</p>
+                    </div>
+                `;
+            } else {
+                notifBox.className = 'rounded-2xl p-4 text-xs sm:text-sm flex items-start gap-3 bg-amber-500/10 border border-amber-500/40';
+                notifBox.innerHTML = `
+                    <i class="fa-solid fa-bell text-amber-600 text-base mt-0.5 shrink-0"></i>
+                    <div>
+                        <p class="font-bold text-amber-700">Notification: Awaiting Admin Approval</p>
+                        <p class="theme-text-muted text-xs mt-0.5">Your application (<strong>${user.admission.studentId}</strong>) is under Admin review. You will receive a No-Reply email notification upon approval, and you can also tap <strong>Check Approval Status</strong>.</p>
+                    </div>
+                `;
+            }
         }
 
         function populateProfile(user) {
             document.getElementById('profile-mobile').textContent = user.mobile;
-            document.getElementById('profile-email-header').textContent = (user.admission && user.admission.email) || user.email || 'Not added yet';
+            const emailVal = (user.admission && user.admission.email) || user.email || 'Not added yet';
+            document.getElementById('profile-email-header').textContent = emailVal;
             const badge = document.getElementById('profile-status-badge');
+
             if (!user.submitted || !user.admission) {
                 document.getElementById('profile-name').textContent = 'Welcome, Student';
-                badge.textContent = 'Not Applied'; badge.className = 'px-4 py-1.5 rounded-full text-xs font-bold uppercase bg-gold-400/20 text-gold-200 border border-gold-300/50';
+                badge.textContent = 'Not Applied';
+                badge.className = 'px-4 py-1.5 rounded-full text-xs font-bold uppercase bg-gold-400/20 text-gold-200 border border-gold-300/50';
                 document.getElementById('profile-before-admission').classList.remove('hidden');
                 document.getElementById('profile-after-admission').classList.add('hidden');
                 document.getElementById('profile-idcard-section').classList.add('hidden');
                 return;
             }
+
             const a = user.admission;
+            const approvalStatus = String(a.approvalStatus || 'Pending').trim();
+            const isApproved = approvalStatus.toLowerCase() === 'approved';
+            const isRejected = approvalStatus.toLowerCase() === 'rejected';
+
             document.getElementById('profile-name').textContent = a.name;
-            badge.textContent = 'Confirmed ✓'; badge.className = 'px-4 py-1.5 rounded-full text-xs font-bold uppercase bg-green-500/20 text-green-200 border border-green-400/50';
             document.getElementById('profile-before-admission').classList.add('hidden');
             document.getElementById('profile-after-admission').classList.remove('hidden');
-            document.getElementById('profile-idcard-section').classList.remove('hidden');
             document.getElementById('profile-student-id').textContent = a.studentId;
             document.getElementById('profile-submit-date').textContent = a.date;
-            document.getElementById('id-photo').src = a.photo;
-            document.getElementById('id-name').textContent = a.name;
-            document.getElementById('id-number').textContent = a.studentId;
-            document.getElementById('id-course').textContent = a.course;
-            document.getElementById('id-dob').textContent = a.dob;
-            document.getElementById('id-mobile').textContent = a.mobile;
-            document.getElementById('id-address').textContent = a.address;
-            document.getElementById('id-sig').src = a.signature;
+
+            const appLabel = document.getElementById('profile-approval-label');
+            const headingEl = document.getElementById('profile-admission-heading');
+            const dlIdBtn = document.getElementById('btn-profile-download-id');
+            const lockedNote = document.getElementById('profile-idcard-locked-note');
+            const idCardSec = document.getElementById('profile-idcard-section');
+
+            if (isApproved) {
+                badge.textContent = 'Approved ✓';
+                badge.className = 'px-4 py-1.5 rounded-full text-xs font-bold uppercase bg-green-500/20 text-green-200 border border-green-400/50';
+                appLabel.textContent = 'Approved';
+                appLabel.className = 'text-green-600 font-extrabold';
+                headingEl.textContent = 'Admission Approved by Admin ✓';
+                dlIdBtn.classList.remove('hidden');
+                lockedNote.classList.add('hidden');
+                idCardSec.classList.remove('hidden');
+
+                document.getElementById('id-photo').src = a.photo;
+                document.getElementById('id-name').textContent = a.name;
+                document.getElementById('id-guardian').textContent = a.guardian || a.father || 'N/A';
+                document.getElementById('id-course').textContent = a.course;
+                document.getElementById('id-mobile').textContent = a.mobile;
+                document.getElementById('id-address').textContent = a.address;
+                document.getElementById('id-sig').src = a.signature;
+            } else if (isRejected) {
+                badge.textContent = 'Rejected';
+                badge.className = 'px-4 py-1.5 rounded-full text-xs font-bold uppercase bg-red-600/25 text-red-200 border border-red-400/60';
+                appLabel.textContent = 'Rejected';
+                appLabel.className = 'text-red-600 font-extrabold';
+                headingEl.textContent = 'Admission Not Approved (Rejected)';
+                dlIdBtn.classList.add('hidden');
+                lockedNote.classList.remove('hidden');
+                idCardSec.classList.add('hidden');
+            } else {
+                badge.textContent = 'Pending Approval';
+                badge.className = 'px-4 py-1.5 rounded-full text-xs font-bold uppercase bg-amber-400/25 text-amber-200 border border-amber-300/60';
+                appLabel.textContent = 'Pending';
+                appLabel.className = 'text-amber-600 font-extrabold';
+                headingEl.textContent = 'Admission Submitted — Pending Admin Approval';
+                dlIdBtn.classList.add('hidden');
+                lockedNote.classList.remove('hidden');
+                idCardSec.classList.add('hidden');
+            }
+
+            renderApprovalNotificationBanner(user);
+        }
+
+        async function refreshApprovalStatusFromSheet(silent = false) {
+            const mobile = safeStorage.getItem(SESSION_KEY);
+            const users = getUsers();
+            const user = mobile ? users[mobile] : null;
+            if (!user || !user.submitted || !user.admission) return;
+
+            const prevStatus = String(user.admission.approvalStatus || 'Pending').trim().toLowerCase();
+            const btn = document.getElementById('btn-refresh-approval');
+            if (btn && !silent) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Checking...'; }
+
+            try {
+                const res = await fetch(GOOGLE_SHEET_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    redirect: 'follow',
+                    body: JSON.stringify({
+                        action: 'check_status',
+                        studentId: user.admission.studentId,
+                        mobile: user.mobile
+                    })
+                });
+                const result = await res.json();
+                if (result.ok && result.status) {
+                    const nextStatus = String(result.status).trim();
+                    user.admission.approvalStatus = nextStatus;
+                    users[mobile] = user;
+                    saveUsers(users);
+                    populateProfile(user);
+                    if (nextStatus.toLowerCase() === 'approved') {
+                        if (!silent || prevStatus !== 'approved') {
+                            showToast('Admin Approved! Your Student ID Card is now generated & unlocked.');
+                        }
+                    } else if (!silent) {
+                        showToast(`Current Status: ${nextStatus}`);
+                    }
+                } else if (!silent) {
+                    showToast(`Current Status: ${user.admission.approvalStatus || 'Pending'}`);
+                }
+            } catch (err) {
+                if (!silent) showToast('Could not fetch live status. Try again.', true);
+            } finally {
+                if (btn && !silent) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-rotate mr-1"></i> Check Approval Status'; }
+            }
+        }
+
+        function attachAssetHref(elId, dataUrl, blobUrl) {
+            const el = document.getElementById(elId);
+            if (!el) return;
+            const href = blobUrl || dataUrl || '#';
+            el.setAttribute('href', href);
+            if (dataUrl && dataUrl.startsWith('data:')) {
+                el.onclick = function (ev) {
+                    ev.preventDefault();
+                    const w = window.open('', '_blank');
+                    if (w) {
+                        w.document.write(`<html><head><title>Preview</title><style>body{margin:0;display:flex;justify-content:center;align-items:center;min-height:100vh;background:#120C0F;}img{max-width:95vw;max-height:95vh;border:3px solid #D4AF37;border-radius:10px;background:#fff;}</style></head><body><img src="${dataUrl}" alt="Document Preview"></body></html>`);
+                        w.document.close();
+                    }
+                };
+            }
         }
 
         function populateConfirmationPage(user) {
             const a = user.admission; if (!a) return;
+            const isApproved = String(a.approvalStatus || 'Pending').toLowerCase() === 'approved';
+            const bannerTitle = document.getElementById('conf-banner-title');
+            if (bannerTitle) {
+                bannerTitle.textContent = isApproved ? 'Admission Confirmed & Approved!' : 'Admission Submitted — Pending Admin Approval';
+            }
             document.getElementById('conf-banner-id').textContent = a.studentId;
             const syncBadge = document.getElementById('conf-sync-badge');
             if (syncBadge) {
                 syncBadge.innerHTML = a.syncedWithSheet !== false
-                    ? '<i class="fa-solid fa-cloud-check text-gold-300"></i> Synced with Official Records'
+                    ? `<i class="fa-solid fa-cloud-check text-gold-300"></i> Synced • Status: ${a.approvalStatus || 'Pending'}`
                     : '<i class="fa-solid fa-floppy-disk text-gold-300"></i> Saved Locally (Offline Mode)';
             }
             document.getElementById('rec-id').textContent = a.studentId;
             document.getElementById('rec-date').textContent = a.date;
-            document.getElementById('rec-utr').textContent = (a.payment && a.payment.utr) || 'N/A';
-            document.getElementById('rec-name').textContent = a.name;
-            document.getElementById('rec-course').textContent = a.course;
-            document.getElementById('rec-dob').textContent = a.dob;
-            document.getElementById('rec-father').textContent = a.father;
-            document.getElementById('rec-mother').textContent = a.mother;
-            document.getElementById('rec-mobile').textContent = a.mobile;
-            document.getElementById('rec-whatsapp').textContent = a.whatsapp;
-            document.getElementById('rec-email').textContent = a.email;
-            document.getElementById('rec-address').textContent = a.address;
+            document.getElementById('rec-name').textContent = a.name || 'N/A';
+            document.getElementById('rec-course').textContent = a.course || 'N/A';
+            document.getElementById('rec-dob').textContent = a.dob || 'N/A';
+            document.getElementById('rec-father').textContent = a.father || 'N/A';
+            document.getElementById('rec-mother').textContent = a.mother || 'N/A';
+            document.getElementById('rec-mobile').textContent = a.mobile || 'N/A';
+            document.getElementById('rec-whatsapp').textContent = a.whatsapp || 'N/A';
+            document.getElementById('rec-email').textContent = a.email || 'N/A';
+            document.getElementById('rec-address').textContent = a.address || 'N/A';
             document.getElementById('rec-photo').src = a.photo;
             document.getElementById('rec-sig').src = a.signature;
+
+            attachAssetHref('rec-photo-link', a.photo, '');
+            attachAssetHref('rec-photo-view-btn', a.photo, '');
+            attachAssetHref('rec-sig-link', a.signature, '');
+            attachAssetHref('rec-sig-view-btn', a.signature, '');
+
+            const docsList = a.documents
+                ? [a.documents.idProof, a.documents.marksheet, a.documents.marksheet10, a.documents.birthProof].filter(Boolean)
+                : [];
+            const docsContainer = document.getElementById('rec-docs-list');
+            if (docsContainer) {
+                if (docsList.length === 0) {
+                    docsContainer.innerHTML = '<p class="text-gray-600 col-span-2">No document records found.</p>';
+                } else {
+                    docsContainer.innerHTML = docsList.map((doc, idx) => {
+                        const safeHref = doc.blobUrl || doc.dataUrl || '#';
+                        const linkHtml = safeHref !== '#'
+                            ? `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold px-2.5 py-1 rounded bg-maroon-700 text-white shrink-0">View</a>`
+                            : `<span class="text-[10px] font-semibold text-gray-500 shrink-0">Uploaded</span>`;
+                        return `
+                            <div class="bg-white border border-gray-200 rounded-lg px-3 py-2 flex items-center justify-between gap-2">
+                                <div class="min-w-0">
+                                    <p class="font-bold text-maroon-700 truncate">${idx + 1}. ${doc.docType}</p>
+                                    <p class="text-[11px] text-gray-600 truncate">${doc.name} (${doc.sizeKB || 0} KB)</p>
+                                </div>
+                                ${linkHtml}
+                            </div>
+                        `;
+                    }).join('');
+                }
+            }
         }
 
         function printConfirmationReceipt() {
-            document.body.classList.remove('printing-idcard', 'printing-result');
+            document.body.classList.remove('printing-idcard');
             document.body.classList.add('printing-receipt');
             window.print();
             setTimeout(() => document.body.classList.remove('printing-receipt'), 800);
         }
         function printStudentIdCard() {
-            document.body.classList.remove('printing-receipt', 'printing-result');
+            document.body.classList.remove('printing-receipt');
             document.body.classList.add('printing-idcard');
             window.print();
             setTimeout(() => document.body.classList.remove('printing-idcard'), 800);
@@ -3116,6 +4263,7 @@
                 updateSettingsUI();
                 initSplashScreen();
                 renderNotices();
+                initGallerySlides();
                 initCropCanvasEvents();
 
                 // Photo & Signature open Built-in Crop Tool Modal
@@ -3134,20 +4282,8 @@
                 document.getElementById('doc-marksheet10-input').addEventListener('change', e => validateAndReadDocument(e.target, 'marksheet10', 'doc-marksheet10'));
                 document.getElementById('doc-birth-input').addEventListener('change', e => validateAndReadDocument(e.target, 'birthProof', 'doc-birth'));
 
-                // Optional Payment Screenshot (JPG/PNG/PDF)
-                document.getElementById('adm-pay-shot').addEventListener('change', e => {
-                    const f = e.target.files && e.target.files[0];
-                    const statusEl = document.getElementById('pay-shot-status');
-                    const nameEl = document.getElementById('pay-shot-name');
-                    const linkEl = document.getElementById('pay-shot-link');
-                    if (!f) { uploadedAssets.paymentScreenshot = null; statusEl.classList.add('hidden'); return; }
-                    const blobUrl = URL.createObjectURL(f);
-                    uploadedAssets.paymentScreenshot = { name: f.name, blobUrl };
-                    nameEl.textContent = `${f.name} ✓`;
-                    linkEl.href = blobUrl;
-                    linkEl.classList.remove('hidden');
-                    statusEl.classList.remove('hidden');
-                });
+                // Developer Support QR initialized on load
+                updateDeveloperQr();
 
                 window.addEventListener('hashchange', () => renderRoute(window.location.hash));
                 renderRoute(window.location.hash || '#home');
@@ -3155,6 +4291,57 @@
                 const s = document.getElementById('splash-screen'); if (s) s.style.display = 'none';
             }
         });
+
+        /* ==============================================================
+           12. DEVELOPER SUPPORT (DYNAMIC CUSTOM QR + UPI APP + NET BANKING)
+           ============================================================== */
+        function setDevAmount(amt) {
+            const inp = document.getElementById('dev-support-amount');
+            if (!inp) return;
+            inp.value = String(amt);
+            updateDeveloperQr();
+        }
+
+        function updateDeveloperQr() {
+            const inp = document.getElementById('dev-support-amount');
+            if (!inp) return;
+            let val = parseFloat(inp.value);
+            if (isNaN(val) || val < 1) val = 100;
+            const amountStr = Number.isInteger(val) ? String(val) : val.toFixed(2);
+            const upiUri = `upi://pay?pa=dipyamandas@pnb&pn=Dipyaman%20Das&am=${encodeURIComponent(amountStr)}&cu=INR&tn=Support%20Developer%20Dipyaman%20Das`;
+
+            const qrImg = document.getElementById('dev-qr-img');
+            if (qrImg) {
+                qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(upiUri)}`;
+            }
+            const badge = document.getElementById('dev-qr-badge');
+            if (badge) badge.textContent = `Dynamic QR • ₹${amountStr}`;
+
+            const upiLink = document.getElementById('dev-upi-pay-link');
+            if (upiLink) upiLink.href = upiUri;
+
+            const upiBtnText = document.getElementById('dev-upi-btn-text');
+            if (upiBtnText) upiBtnText.textContent = `Pay ₹${amountStr} Direct from UPI App`;
+
+            const nbLabel = document.getElementById('dev-nb-amount-label');
+            if (nbLabel) nbLabel.textContent = `₹${amountStr}`;
+        }
+
+        function toggleDevNetBankingPanel(force) {
+            const panel = document.getElementById('dev-netbanking-panel');
+            if (!panel) return;
+            const show = typeof force === 'boolean' ? force : panel.classList.contains('hidden');
+            panel.classList.toggle('hidden', !show);
+            if (show) updateDeveloperQr();
+        }
+
+        function openSelectedBankNetBanking() {
+            const sel = document.getElementById('dev-bank-select');
+            if (!sel || !sel.value) return;
+            showToast('Opening bank portal — transfer to dipyamandas@pnb');
+            window.open(sel.value, '_blank', 'noopener,noreferrer');
+        }
+
     </script>
 </body>
 </html>
