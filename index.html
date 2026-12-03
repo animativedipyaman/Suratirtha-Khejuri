@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="logo.png">
     <title>Suratirtha Khejuri (সুরতীর্থ খেজুরী) — Since 1977 | Official Portal</title>
 
     <!-- Google Fonts: Cinzel, Playfair Display, Hind Siliguri, Inter -->
@@ -65,6 +66,16 @@
             } catch (e) {}
         })();
 
+        window.__SK_IMG_ERR__ = function (imgEl) {
+            if (!imgEl || imgEl.dataset.skFallbackApplied === '1') return;
+            imgEl.dataset.skFallbackApplied = '1';
+            if (window.FALLBACK_LOGO_SVG) {
+                imgEl.src = window.FALLBACK_LOGO_SVG;
+            } else {
+                imgEl.src = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><circle cx="120" cy="120" r="115" fill="#3B0812" stroke="#D4AF37" stroke-width="6"/><text x="120" y="128" text-anchor="middle" fill="#F2DC9B" font-family="sans-serif" font-size="22" font-weight="700">সুরতীর্থ খেজুরী</text></svg>');
+            }
+        };
+
         // Crisp Circular Maroon-and-Gold SVG Emblem Fallback if logo.jpg is missing
         const FALLBACK_LOGO_SVG = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(`
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
@@ -102,6 +113,7 @@
                 </g>
             </svg>
         `);
+        window.FALLBACK_LOGO_SVG = FALLBACK_LOGO_SVG;
     </script>
 
     <style>
@@ -417,7 +429,7 @@
         <div class="splash-center px-6">
             <div class="splash-logo-wrap">
                 <div class="splash-ambient-glow"></div>
-                <img src="logo.jpg" alt="Suratirtha Khejuri Logo" class="sk-logo relative z-10 w-36 h-36 border-4 border-gold-300 shadow-2xl" onerror="this.onerror=null;this.src=FALLBACK_LOGO_SVG;">
+                <img src="logo.png" alt="Suratirtha Khejuri Logo" class="sk-logo relative z-10 w-36 h-36 border-4 border-gold-300 shadow-2xl" onerror="this.onerror=null;this.src=FALLBACK_LOGO_SVG;">
             </div>
             <h1 class="splash-title-en font-display text-2xl sm:text-4xl font-extrabold text-gold-200 tracking-[0.14em] uppercase drop-shadow-lg">
                 SURATIRTHA KHEJURI
@@ -483,7 +495,7 @@
         <aside id="menu-drawer-panel" class="fixed top-0 right-0 h-full w-[86%] max-w-sm theme-card border-l-2 border-gold-400/70 shadow-2xl flex flex-col">
             <div class="bg-gradient-to-r from-maroon-900 via-maroon-700 to-maroon-900 px-5 py-5 text-white border-b-4 border-gold-400 flex items-center justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0">
-                    <img src="logo.jpg" alt="Suratirtha Khejuri" class="sk-logo w-11 h-11 border-2 border-gold-300 shrink-0" onerror="this.onerror=null;this.src=FALLBACK_LOGO_SVG;">
+                    <img src="logo.png" alt="Suratirtha Khejuri" class="sk-logo w-11 h-11 border-2 border-gold-300 shrink-0" onerror="this.onerror=null;this.src=FALLBACK_LOGO_SVG;">
                     <div class="min-w-0">
                         <p class="font-display font-extrabold text-sm tracking-wide truncate">SURATIRTHA KHEJURI</p>
                         <p id="drawer-account-sub" class="text-[11px] text-gold-200 truncate">Menu &amp; Portal Options</p>
@@ -855,7 +867,7 @@
                     </button>
 
                     <button type="button" onclick="navigateTo('#home')" class="flex items-center gap-2 sm:gap-3 text-left focus:outline-none group shrink-0">
-                        <img src="logo.jpg" alt="Suratirtha Khejuri Logo" class="sk-logo w-11 h-11 sm:w-14 sm:h-14 border-2 border-gold-400 shadow-md transition-transform group-hover:scale-105" onerror="this.onerror=null;this.src=FALLBACK_LOGO_SVG;">
+                        <img src="logo.png" alt="Suratirtha Khejuri Logo" class="sk-logo w-11 h-11 sm:w-14 sm:h-14 border-2 border-gold-400 shadow-md transition-transform group-hover:scale-105" onerror="this.onerror=null;this.src=FALLBACK_LOGO_SVG;">
                         <div class="min-w-0">
                             <div class="flex items-center gap-2">
                                 <span class="font-display font-extrabold text-xs sm:text-lg theme-text-accent tracking-wide leading-tight truncate">SURATIRTHA KHEJURI</span>
@@ -927,7 +939,7 @@
             <div class="absolute -bottom-24 -left-24 w-80 h-80 bg-gold-300/10 rounded-full blur-3xl pointer-events-none"></div>
 
             <div class="max-w-5xl mx-auto text-center relative z-10">
-                <img src="logo.jpg" alt="Suratirtha Khejuri Logo" class="sk-logo w-28 h-28 sm:w-36 sm:h-36 mx-auto mb-5 border-4 border-gold-300 shadow-2xl" onerror="this.onerror=null;this.src=FALLBACK_LOGO_SVG;">
+                <img src="logo.png" alt="Suratirtha Khejuri Logo" class="sk-logo w-28 h-28 sm:w-36 sm:h-36 mx-auto mb-5 border-4 border-gold-300 shadow-2xl" onerror="this.onerror=null;this.src=FALLBACK_LOGO_SVG;">
 
                 <div class="inline-flex items-center gap-2 bg-white/10 backdrop-blur-md border border-gold-300/60 text-gold-200 px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold uppercase tracking-widest mb-4 shadow-lg">
                     <i class="fa-solid fa-award text-gold-300"></i>
@@ -1229,6 +1241,7 @@
                             <p class="text-[11px] font-extrabold uppercase tracking-wider theme-text-muted">Choose Payment Mode:</p>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <a id="dev-upi-pay-link" href="upi://pay?pa=dipyamandas@pnb&pn=Dipyaman%20Das&am=100&cu=INR&tn=Support%20Developer%20Dipyaman%20Das"
+                                   onclick="handleDevUpiClick(event)"
                                    class="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-gradient-to-r from-green-700 to-emerald-700 hover:brightness-110 text-white font-extrabold text-xs sm:text-sm shadow-lg transition-all">
                                     <i class="fa-solid fa-mobile-screen-button text-base"></i>
                                     <span id="dev-upi-btn-text">Pay ₹100 Direct from UPI App</span>
@@ -1309,7 +1322,7 @@
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-8 pb-8 border-b border-gold-400/25">
                     <div>
                         <div class="flex items-center gap-3 mb-3">
-                            <img src="logo.jpg" alt="Suratirtha Khejuri Logo" class="sk-logo w-14 h-14 border-2 border-gold-400" onerror="this.onerror=null;this.src=FALLBACK_LOGO_SVG;">
+                            <img src="logo.png" alt="Suratirtha Khejuri Logo" class="sk-logo w-14 h-14 border-2 border-gold-400" onerror="this.onerror=null;this.src=FALLBACK_LOGO_SVG;">
                             <div>
                                 <h4 class="font-display font-extrabold text-base tracking-wide">SURATIRTHA KHEJURI</h4>
                                 <p class="font-bangla text-xs font-bold text-gold-300">সুরতীর্থ খেজুরী • Since 1977</p>
@@ -1357,7 +1370,7 @@
 
         <div class="theme-card rounded-3xl shadow-2xl border-2 border-gold-400/60 overflow-hidden">
             <div class="bg-gradient-to-r from-maroon-900 via-maroon-700 to-maroon-900 px-6 py-6 text-white text-center border-b-4 border-gold-400">
-                <img src="logo.jpg" alt="Suratirtha Khejuri Logo" class="sk-logo w-16 h-16 mx-auto mb-3 border-2 border-gold-300 shadow-lg" onerror="this.onerror=null;this.src=FALLBACK_LOGO_SVG;">
+                <img src="logo.png" alt="Suratirtha Khejuri Logo" class="sk-logo w-16 h-16 mx-auto mb-3 border-2 border-gold-300 shadow-lg" onerror="this.onerror=null;this.src=FALLBACK_LOGO_SVG;">
                 <h2 class="font-display text-2xl font-extrabold">Student Account</h2>
                 <p class="text-xs text-gold-200 mt-1">Sign Up with Mobile &amp; Email OTP &rarr; Sign In &rarr; My Profile</p>
             </div>
@@ -1971,7 +1984,7 @@
                         <i class="fa-solid fa-cloud-check text-gold-300"></i> Synced with Official Records
                     </span>
                 </div>
-                <p class="mt-2 text-[11px] text-green-100">Note: Your Official Student ID Card can be downloaded anytime from <strong>My Profile</strong>.</p>
+                <p id="conf-idcard-status-note" class="mt-2 text-[11px] text-green-100">Your Student ID Card download will be available after Admin Approval.</p>
             </div>
             <div class="p-5 theme-subtle flex flex-wrap items-center justify-between gap-3">
                 <button type="button" onclick="printConfirmationReceipt()" class="px-5 py-2.5 rounded-xl bg-maroon-700 text-white font-bold text-xs shadow">Print / Download Receipt</button>
@@ -1982,7 +1995,7 @@
         <section>
             <div id="printable-receipt" class="w-full max-w-[780px] mx-auto bg-white text-charcoal p-6 sm:p-10 rounded-xl shadow-2xl border-[6px] border-double border-maroon-700">
                 <div class="flex flex-col sm:flex-row items-center gap-4 border-b-2 border-maroon-700 pb-4 mb-5 text-center sm:text-left">
-                    <img src="logo.jpg" alt="Suratirtha Khejuri Logo" class="sk-logo w-20 h-20 border-2 border-gold-400 shrink-0" onerror="this.onerror=null;this.src=FALLBACK_LOGO_SVG;">
+                    <img src="logo.png" alt="Suratirtha Khejuri Logo" class="sk-logo w-20 h-20 border-2 border-gold-400 shrink-0" onerror="this.onerror=null;this.src=FALLBACK_LOGO_SVG;">
                     <div class="flex-grow">
                         <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-maroon-700 uppercase">Suratirtha Khejuri</h2>
                         <p class="font-bangla text-base font-bold text-gold-600">সুরতীর্থ খেজুরী • Since 1977</p>
@@ -2047,7 +2060,7 @@
         </section>
 
         <!-- DOWNLOADABLE / PRINTABLE STUDENT ID CARD ON CONFIRMATION PAGE -->
-        <section id="conf-idcard-section" class="theme-card rounded-3xl shadow-xl border-2 border-gold-400/70 overflow-hidden">
+        <section id="conf-idcard-section" class="hidden theme-card rounded-3xl shadow-xl border-2 border-gold-400/70 overflow-hidden">
             <div class="bg-gradient-to-r from-maroon-900 via-maroon-700 to-maroon-900 px-6 py-5 text-white border-b-4 border-gold-400 flex flex-wrap items-center justify-between gap-4 no-print">
                 <div>
                     <h3 class="font-display text-xl font-extrabold">Student Identity Card</h3>
@@ -2953,10 +2966,8 @@
             const users = getUsers();
             const matchedUser = users[mobile] || Object.values(users).find(u => u && String(u.mobile || '').replace(/\D/g, '') === mobile);
 
-            if (matchedUser) {
-                if (String(matchedUser.password || '') !== pw) {
-                    return showAuthError('Invalid Mobile Number or Password.');
-                }
+            // If found locally AND password matches, sign in immediately (and refresh status in background)
+            if (matchedUser && String(matchedUser.password || '') === pw) {
                 const activeMob = String(matchedUser.mobile || mobile).replace(/\D/g, '') || mobile;
                 users[activeMob] = Object.assign({}, matchedUser, { mobile: activeMob });
                 saveUsers(users);
@@ -2967,8 +2978,7 @@
                 return;
             }
 
-            // Not in current browser storage (e.g., new Vercel deployment / another phone / cleared cache):
-            // verify against Google Sheet via Apps Script so registered accounts are never lost!
+            // Otherwise (new device / another phone / password reset on another device), verify against Google Sheet
             const submitBtn = e.target.querySelector('button[type="submit"]');
             if (submitBtn) {
                 submitBtn.disabled = true;
@@ -2983,33 +2993,45 @@
                     redirect: 'follow',
                     body: JSON.stringify({ action: 'login_account', mobile, password: pw })
                 });
-                const result = await res.json();
+                const rawText = await res.text();
+                let result = null;
+                try {
+                    result = JSON.parse(rawText);
+                } catch (parseErr) {
+                    throw new Error('Server returned an unexpected response. Please redeploy Apps Script.');
+                }
 
                 if (result && result.ok && result.found) {
                     if (!result.passwordMatch) {
                         return showAuthError('Invalid Mobile Number or Password.');
                     }
-                    const restoredUser = {
+                    const restoredUser = Object.assign({}, matchedUser || {}, {
                         mobile,
-                        email: String(result.email || '').trim().toLowerCase(),
+                        email: String(result.email || (matchedUser && matchedUser.email) || '').trim().toLowerCase(),
                         emailVerified: true,
                         password: pw,
-                        submitted: Boolean(result.submitted),
-                        admission: result.admission || null,
+                        submitted: Boolean(result.submitted || (matchedUser && matchedUser.submitted)),
+                        admission: result.admission || (matchedUser && matchedUser.admission) || null,
                         restoredFromSheet: true
-                    };
+                    });
                     users[mobile] = restoredUser;
                     saveUsers(users);
                     safeStorage.setItem(SESSION_KEY, mobile);
                     document.getElementById('form-signin').reset();
-                    showToast('Account restored from Official Records! Welcome to My Profile.');
+                    showToast('Signed in! Account synced with Official Records.');
                     navigateTo('#profile');
                     return;
                 }
 
+                if (matchedUser) {
+                    return showAuthError('Invalid Mobile Number or Password.');
+                }
                 return showAuthError('No account found for this Mobile Number. Please create an account first.');
             } catch (err) {
-                return showAuthError('Invalid Mobile Number or Password (or could not verify account from server).');
+                if (matchedUser) {
+                    return showAuthError('Invalid Mobile Number or Password.');
+                }
+                return showAuthError('Could not connect to server to verify account. Check internet or Apps Script deployment.');
             } finally {
                 if (submitBtn) {
                     submitBtn.disabled = false;
@@ -3092,10 +3114,12 @@
             const em = document.getElementById('fp-email').value.trim().toLowerCase();
             const users = getUsers();
 
-            if (!/^\d{10}$/.test(m) || !users[m]) {
-                return setFpMsg('No account found with this 10-digit mobile number.');
+            if (!/^\d{10}$/.test(m)) {
+                return setFpMsg('Please enter a valid 10-digit mobile number.');
             }
-            const registeredEmail = String((users[m].admission && users[m].admission.email) || users[m].email || '').trim().toLowerCase();
+            const registeredEmail = users[m]
+                ? String((users[m].admission && users[m].admission.email) || users[m].email || '').trim().toLowerCase()
+                : '';
             if (!em || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) {
                 return setFpMsg('Please enter your registered email address.');
             }
@@ -3186,10 +3210,18 @@
             }
             const users = getUsers();
             if (!users[fpState.mobile]) {
-                return setFpMsg('Account not found.');
+                users[fpState.mobile] = {
+                    mobile: fpState.mobile,
+                    email: fpState.email,
+                    emailVerified: true,
+                    password: pw,
+                    submitted: false,
+                    admission: null
+                };
+            } else {
+                users[fpState.mobile].password = pw;
+                if (!users[fpState.mobile].email) users[fpState.mobile].email = fpState.email;
             }
-            users[fpState.mobile].password = pw;
-            if (!users[fpState.mobile].email) users[fpState.mobile].email = fpState.email;
             saveUsers(users);
             sendToGoogleSheet({
                 action: 'update_password',
@@ -3469,10 +3501,17 @@
                 safeStorage.setItem(SESSION_KEY, newM);
             }
             saveUsers(users);
+            sendToGoogleSheet({
+                action: 'update_contact',
+                oldMobile: curMob,
+                mobile: newM,
+                email: newE,
+                timestamp: new Date().toISOString()
+            });
             syncDrawerAuth();
             populateProfile(rec);
             toggleEditContactBox(false);
-            showToast('Contact details updated after OTP verification!');
+            showToast('Contact details updated & synced after OTP verification!');
         }
 
         // OTP + Password Verified Student Account Deletion
@@ -4234,7 +4273,15 @@
 
         function populateConfirmationPage(user) {
             const a = user.admission; if (!a) return;
-            const isApproved = String(a.approvalStatus || 'Pending').toLowerCase() === 'approved';
+            const isApproved = String(a.approvalStatus || 'Pending').trim().toLowerCase() === 'approved';
+            const confIdSection = document.getElementById('conf-idcard-section');
+            const confIdNote = document.getElementById('conf-idcard-status-note');
+            if (confIdSection) confIdSection.classList.toggle('hidden', !isApproved);
+            if (confIdNote) {
+                confIdNote.textContent = isApproved
+                    ? 'Your admission is approved. You can now download your Official Student ID Card below.'
+                    : 'Your Student ID Card download will be available after Admin Approval.';
+            }
             const bannerTitle = document.getElementById('conf-banner-title');
             if (bannerTitle) {
                 bannerTitle.textContent = isApproved ? 'Admission Confirmed & Approved!' : 'Admission Submitted — Pending Admin Approval';
@@ -4323,6 +4370,16 @@
         }
 
         function printConfirmationIdCard() {
+            const mobile = safeStorage.getItem(SESSION_KEY);
+            const users = getUsers();
+            const user = mobile ? users[String(mobile).replace(/\D/g, '')] : null;
+            const status = user && user.admission
+                ? String(user.admission.approvalStatus || 'Pending').trim().toLowerCase()
+                : 'pending';
+            if (!user || !user.submitted || !user.admission || status !== 'approved') {
+                showToast('Student ID Card is available only after Admin Approval.', true);
+                return;
+            }
             triggerCleanPdfPrint('printing-conf-idcard');
         }
 
@@ -4409,6 +4466,19 @@
             if (show) updateDeveloperQr();
         }
 
+        function handleDevUpiClick(e) {
+            const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+            if (!isMobile) {
+                if (e) e.preventDefault();
+                copyUpiId();
+                const qrCard = document.getElementById('dev-qr-img');
+                if (qrCard) {
+                    qrCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+                showToast('UPI apps open on mobile. Scan the Dynamic QR on the right or pay to dipyamandas@pnb!');
+            }
+        }
+
         function openSelectedBankNetBanking() {
             const sel = document.getElementById('dev-bank-select');
             if (!sel || !sel.value) return;
@@ -4473,27 +4543,15 @@
 
         function initGallerySlides() {
             renderGallerySlide();
-            // Extract sheet ID from GOOGLE_SHEET_URL if present and load "Slides" tab publicly via gviz
-            const match = GOOGLE_SHEET_URL.match(/\/macros\/s\/([^/]+)\/exec/);
-            if (!match) return;
-            const gvizUrl = `https://docs.google.com/spreadsheets/d/e/${match[1]}/gviz/tq?sheet=Slides&tqx=out:json`;
-            // Try standard spreadsheet ID if user pasted /d/<ID>/ instead
-            fetch(gvizUrl).then(r => r.text()).then(raw => {
-                const jsonStr = raw.replace(/^[^\(]*\(/, '').replace(/\);?\s*$/, '');
-                const parsed = JSON.parse(jsonStr);
-                const rows = (parsed && parsed.table && parsed.table.rows) || [];
-                const loaded = [];
-                rows.forEach(r => {
-                    const c = r.c || [];
-                    const img = c[0] && c[0].v ? String(c[0].v).trim() : '';
-                    const cap = c[1] && c[1].v ? String(c[1].v).trim() : '';
-                    const sub = c[2] && c[2].v ? String(c[2].v).trim() : '';
-                    if (img && img.toLowerCase() !== 'image url' && img.toLowerCase() !== 'imageurl') {
-                        loaded.push({ imageUrl: img, caption: cap, sub });
-                    }
-                });
-                if (loaded.length > 0) {
-                    activeSlides = loaded;
+            if (!GOOGLE_SHEET_URL) return;
+            fetch(GOOGLE_SHEET_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                redirect: 'follow',
+                body: JSON.stringify({ action: 'get_slides' })
+            }).then(r => r.json()).then(res => {
+                if (res && res.ok && Array.isArray(res.slides) && res.slides.length > 0) {
+                    activeSlides = res.slides.filter(s => s && s.imageUrl);
                     activeSlideIdx = 0;
                     renderGallerySlide();
                 }
